@@ -885,6 +885,30 @@
   /* Puesto que prepara cada producto: 'cocina' o 'barra'. Manda el del producto; si no tiene,
      el de su categoría; si tampoco, las categorías "Bebidas" y "Burritos" van a barra y el resto a cocina. */
   const cachePuestos = new WeakMap();
+  /** Campana de aviso (pedido nuevo): tono «ding-dong» fuerte, con compresor para que se oiga en una cocina con ruido.
+      rondas = cuántas veces se repite (cada ronda ~0,8 s). Devuelve false si el navegador aún no deja sonar. */
+  function campana(audio, rondas = 3) {
+    if (!audio) return false;
+    try {
+      if (audio.state === 'suspended') audio.resume();
+      const comp = audio.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 6;
+      const master = audio.createGain(); master.gain.value = 1; comp.connect(master).connect(audio.destination);
+      const t0 = audio.currentTime + 0.02;
+      for (let r = 0; r < rondas; r++) {
+        [[1568, 0], [1175, 0.26], [1568, 0.52]].forEach(([f, d]) => {
+          const t = t0 + r * 0.85 + d;
+          [['square', 1, 0.55], ['triangle', 2, 0.35]].forEach(([tipo, mult, vol]) => {
+            const o = audio.createOscillator(), g = audio.createGain();
+            o.type = tipo; o.frequency.value = f * mult;
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+            o.connect(g).connect(comp); o.start(t); o.stop(t + 0.25);
+          });
+        });
+      }
+      return audio.state !== 'suspended';
+    } catch (e) { return false; }
+  }
+
   function puestoDe(carta, productoId) {
     if (!carta) return 'cocina';
     let m = cachePuestos.get(carta);
@@ -929,5 +953,5 @@
   const claseOpcion = n => /^sin extras?$/i.test(String(n || '').trim()) ? 'nada' : /^sin\b|^no\b|^quitar\b/i.test(String(n || '').trim()) ? 'sin' : /^extra|^con extra|^doble|^\+/i.test(String(n || '').trim()) ? 'extra' : 'op';
 
   window.OP = { api: DEMO ? demo : real, selectorLocal, DEMO, CONFIG, franjas, enHorario, hhmm, partesMadrid,
-                indexar, precioLinea, fotoLineas, calculaTicket, descuentoPromo, lineasParteIgual, mensajeError, euros, puestoDe, tipoDe, ordenTipo, claseOpcion, plataformaDe };
+                indexar, precioLinea, fotoLineas, calculaTicket, descuentoPromo, lineasParteIgual, mensajeError, euros, puestoDe, campana, tipoDe, ordenTipo, claseOpcion, plataformaDe };
 })();

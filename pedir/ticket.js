@@ -334,6 +334,15 @@
       const ex = (l.opciones || []).filter(o => /^extra|salsa/i.test(o.nombre || '') && !/^sin /i.test(o.nombre || ''));
       if (ex.length) grupos.cocina.push({ producto: l.producto, cantidad: l.cantidad, nombre: 'Extras para ' + l.nombre + ' (barra)', opciones: ex, nota: '' });
     });
+    // Combos (van a cocina): el burrito y la bebida elegidos los prepara barra, así que salen también en su ticket.
+    if (modo === 'separada' && carta && window.OP.puestoDe) {
+      const deBarra = new Set((carta.productos || []).filter(x => window.OP.puestoDe(carta, x.id) === 'barra').map(x => x.nombre.toLowerCase()));
+      grupos.cocina.slice().forEach(l => {
+        if ((l.nombre || '').startsWith('Extras para ')) return;
+        const ops = (l.opciones || []).filter(o => deBarra.has(String(o.nombre || '').replace(/^\d+\s*[×x]?\s*/, '').toLowerCase()));
+        if (ops.length) grupos.barra.push({ producto: l.producto, cantidad: l.cantidad, nombre: 'Para ' + l.nombre + ' (cocina)', opciones: ops, nota: l.nota || '' });
+      });
+    }
     const usados = Object.entries(grupos).filter(([, ls]) => ls.length);
     if (modo !== 'separada' || usados.length < 2) return comanda(p, local, carta);
     return usados.map(([k, ls]) => `<div class="puesto">${k === 'barra' ? 'BARRA' : 'COCINA'}</div>` + comanda({ ...p, lineas: ls }, local, carta)
