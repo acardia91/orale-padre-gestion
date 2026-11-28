@@ -201,7 +201,7 @@
     const ls2 = hoy.filter(p => p.canal === 'sala' && p.estado === 'listo');
     if (listosVistos) { const nuevos = ls2.filter(p => !listosVistos.has(p.id)); if (nuevos.length) {
       const txt = `🍽 Listo para servir: ${nuevos.map(p => p.mesa + ' #' + p.numero).join(', ')}`;
-      if (!silencio) { timbre(); setTimeout(timbre, 650); }
+      if (!silencio) timbre(2);
       try { if ('vibrate' in navigator) navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) {}
       aviso(txt); notifica('Listo para servir', nuevos.map(p => `${p.mesa} · comanda #${p.numero}`).join('\n'));
     } }
@@ -225,7 +225,7 @@
     const nuevos = web.filter(p => p.estado === 'nuevo');
     if (webVistos) {
       const recien = nuevos.filter(p => !webVistos.has(p.id));
-      if (recien.length) { timbre(); aviso(`🛎 Pedido web nuevo · #${recien.map(p => p.numero).join(', #')} · ${recien[0].cliente_nombre || ''}`); }
+      if (recien.length) { timbre(3); if ('vibrate' in navigator) navigator.vibrate([400, 150, 400]); aviso(`🛎 Pedido web nuevo · #${recien.map(p => p.numero).join(', #')} · ${recien[0].cliente_nombre || ''}`); }
     }
     webVistos = new Set([...(webVistos || []), ...nuevos.map(p => p.id)]);
   }
@@ -237,7 +237,7 @@
     const av = mesas.filter(m => m.aviso).map(m => ({ m, k: m.id + '|' + m.aviso.cuando }));
     if (qrVistos) {
       const nuevos = qr.filter(p => !qrVistos.has(p.id));
-      if (nuevos.length) { timbre(); aviso(`📱 ${nuevos.map(p => p.mesa).join(', ')}: pedido desde el móvil (#${nuevos.map(p => p.numero).join(', #')})`); }
+      if (nuevos.length) { timbre(3); if ('vibrate' in navigator) navigator.vibrate([400, 150, 400]); aviso(`📱 ${nuevos.map(p => p.mesa).join(', ')}: pedido desde el móvil (#${nuevos.map(p => p.numero).join(', #')})`); }
       const nuevosAv = av.filter(x => !avisosVistos.has(x.k));
       if (nuevosAv.length) {
         timbre();
@@ -294,18 +294,12 @@
     aviso(`🖨 ${ps.length} ${ps.length === 1 ? 'comanda impresa' : 'comandas impresas'}: #${ps.map(p => p.numero).join(', #')}`);
     recarga();
   };
-  function timbre() {
+  function timbre(rondas = 2) {
     if (silencio) return;
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      [0, 0.18].forEach((t, i) => { const o = audio.createOscillator(), g = audio.createGain();
-        o.frequency.value = i ? 1320 : 880; o.connect(g); g.connect(audio.destination);
-        g.gain.setValueAtTime(0.0001, audio.currentTime + t); g.gain.exponentialRampToValueAtTime(0.3, audio.currentTime + t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + t + 0.16); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.17); });
-    } catch (e) { /* sin sonido */ }
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); OP.campana(audio, rondas); } catch (e) { /* sin sonido */ }
   }
   // Los navegadores sólo dejan sonar tras tocar la pantalla: se "despierta" el audio con el primer toque.
-  document.addEventListener('pointerdown', () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) {} }, { once: true });
+  document.addEventListener('pointerdown', () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) {} }, true);   // cada toque: si la tablet se bloqueó, el audio vuelve
 
   /* ══ Sala ══ */
   const minutos = d => Math.round((Date.now() - new Date(d)) / 60000);
