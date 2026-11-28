@@ -264,3 +264,18 @@ button,.b,a,li[data-linea]{touch-action:manipulation}
   .puesto-sel{font-size:12px}
   .puesto-sel select{font-size:13px;padding:6px 8px}
 }
+
+/* Aviso de pedido nuevo a pantalla completa (se quita tocando) */
+#alerta-nuevo{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:16px;background:rgba(124,36,48,.92);animation:an-flash 1s steps(2,end) infinite;cursor:pointer}
+#alerta-nuevo[hidden]{display:none}
+@keyframes an-flash{0%{background:rgba(124,36,48,.94)}50%{background:rgba(232,113,10,.94)}}
+#alerta-nuevo .an-caja{background:#fff;color:#241a1c;border-radius:20px;padding:26px 30px;max-width:520px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#alerta-nuevo .an-campana{font-size:64px;line-height:1;animation:an-agita .5s ease-in-out infinite alternate}
+@keyframes an-agita{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+#alerta-nuevo h2{font-family:var(--display, Anton, Impact, sans-serif);font-weight:400;font-size:40px;margin:8px 0 12px;color:#7C2430;letter-spacing:.02em}
+#alerta-nuevo p{font-size:20px;margin:6px 0}
+#alerta-nuevo .an-ok{margin-top:16px;width:100%;min-height:64px;font-size:24px;font-weight:800;background:#1F7A4D;border-color:#1F7A4D;color:#fff}
+@media (prefers-reduced-motion:reduce){#alerta-nuevo,#alerta-nuevo .an-campana{animation:none}}
+/* Combo en la vista de barra: lo que le toca a barra de un combo de cocina */
+.ped-lineas li.combo-barra{border-left:4px dashed #7C2430;padding-left:8px;background:#FBF1F2}
+.ped-lineas li.combo-barra small{color:#6b5b5e;font-weight:600}

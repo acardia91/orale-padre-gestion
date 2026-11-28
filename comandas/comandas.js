@@ -32,7 +32,15 @@
   let vista = ['cocina', 'barra'].includes(pref('puesto')) ? pref('puesto') : '';
   const puesto = l => puestoDe(carta, l.producto);
   const lineasDe = (p, v = vista) => v ? p.lineas.filter(l => puesto(l) === v) : p.lineas;
-  const tiene = (p, v) => p.lineas.some(l => puesto(l) === v);
+  // Combos (cuentan como cocina): el burrito y la bebida elegidos los hace barra; los ve en su vista.
+  const nombresBarra = new WeakMap();
+  const comboBarra = l => {
+    if (!carta || puesto(l) !== 'cocina') return [];
+    let n = nombresBarra.get(carta);
+    if (!n) { n = new Set((carta.productos || []).filter(x => puestoDe(carta, x.id) === 'barra').map(x => x.nombre.toLowerCase())); nombresBarra.set(carta, n); }
+    return (l.opciones || []).filter(o => n.has(String(o.nombre || '').replace(/^\d+\s*[×x]?\s*/, '').toLowerCase()));
+  };
+  const tiene = (p, v) => p.lineas.some(l => puesto(l) === v || (v === 'barra' && comboBarra(l).length));
   const barraLista = p => !!(p.puestos && p.puestos.barra);
   // Columna en la que sale cada pedido en esta pantalla (null = no sale).
   function columna(p) {
@@ -112,7 +120,7 @@
     } catch (e) { console.warn('recarga', e); return; }
     const nuevos = porAceptar().filter(p => !vistos.has(p.id));
     nuevos.forEach(p => vistos.add(p.id));
-    if (nuevos.length && !primeraCarga) { timbre(); if ('vibrate' in navigator) navigator.vibrate(300); }
+    if (nuevos.length && !primeraCarga) alarma(nuevos);
     primeraCarga = false;
     pintaBarra(); pinta();
   }
@@ -160,18 +168,49 @@
     $('#p-sonido').classList.toggle('parpadea', silencio && porAceptar().length > 0);
   };
   pintaSonido();
-  function timbre() {
+  function timbre(rondas = 2) {
     if (!audio || silencio) { $('#p-sonido').classList.add('parpadea'); return; }
-    const t = audio.currentTime;
-    [0, .18, .36].forEach((d, i) => {
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = 'square'; o.frequency.value = i === 2 ? 1320 : 990;
-      g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.25, t + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d + .16);
-      o.connect(g).connect(audio.destination); o.start(t + d); o.stop(t + d + .17);
-    });
+    OP.campana(audio, rondas);
   }
-  // Mientras haya pedidos sin aceptar, recuerda cada 20 s.
-  setInterval(() => { if (porAceptar().length) timbre(); }, 20000);
+  // El navegador sólo deja sonar tras un toque: el primer toque en CUALQUIER sitio de la pantalla ya activa el sonido.
+  document.addEventListener('pointerdown', e => {
+    if (silencio || e.target.closest('#p-sonido')) return;   // el botón de sonido ya lo gestiona él
+    try { if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); pintaSonido(); } if (audio.state === 'suspended') audio.resume(); } catch (e) {}
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  }, true);
+
+  /* ── Aviso de pedido nuevo: campana fuerte + cartel a pantalla completa hasta que alguien lo toca ── */
+  const alerta = document.createElement('div');
+  alerta.id = 'alerta-nuevo'; alerta.hidden = true; alerta.setAttribute('role', 'alertdialog');
+  document.body.appendChild(alerta);
+  alerta.addEventListener('click', () => { alerta.hidden = true; });
+  function alarma(nuevos) {
+    const n = nuevos.length;
+    alerta.innerHTML = `<div class="an-caja"><div class="an-campana">🔔</div><h2>${n > 1 ? n + ' PEDIDOS NUEVOS' : 'PEDIDO NUEVO'}</h2>
+      ${nuevos.slice(0, 4).map(p => `<p><b>#${p.numero}</b> ${esc(p.canal === 'sala' ? p.mesa || 'Sala' : (p.cliente_nombre || 'Web') + ' · para recoger')} · ${p.lineas.reduce((s, l) => s + l.cantidad, 0)} art.</p>`).join('')}
+      <button class="b an-ok" type="button">VISTO</button></div>`;
+    alerta.hidden = false;
+    timbre(3);
+    if ('vibrate' in navigator) navigator.vibrate([400, 150, 400, 150, 600]);
+    if (document.visibilityState !== 'visible') notifica(n > 1 ? `${n} pedidos nuevos` : `Pedido nuevo #${nuevos[0].numero}`, nuevos.map(p => p.canal === 'sala' ? p.mesa : p.cliente_nombre).filter(Boolean).join(', '));
+  }
+  function notifica(titulo, cuerpo) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const o = { body: cuerpo, tag: 'comanda-nueva', renotify: true, requireInteraction: true, vibrate: [400, 150, 400] };
+      if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(titulo, o) : new Notification(titulo, o)).catch(() => {});
+      else new Notification(titulo, o);
+    } catch (e) {}
+  }
+  // Mientras haya pedidos sin aceptar, recuerda cada 15 s (y el cartel vuelve si se había quitado sin aceptarlos, cada minuto).
+  let recordatorios = 0;
+  setInterval(() => {
+    const pend = porAceptar();
+    if (!pend.length) { recordatorios = 0; alerta.hidden = true; return; }
+    recordatorios++;
+    timbre(2);
+    if (alerta.hidden && recordatorios % 4 === 0) alarma(pend);
+  }, 15000);
 
   /* ── Columnas ── */
   const PAGO = { local: 'Paga al recoger', efectivo: 'Pagado · efectivo', tarjeta: 'Pagado · tarjeta', stripe: 'Pagado online' };
@@ -257,6 +296,8 @@
       <ul class="ped-lineas">${lineas.map(l => `<li class="${!vista && puesto(l) === 'barra' ? 'de-barra' : ''}${hechas.has(l._i) ? ' hecha' : ''}" ${p.en_espera ? '' : `data-linea="${l._i}" data-id="${p.id}" role="button" title="Tocar para marcarlo hecho"`}><b>${l.cantidad}×</b><i class="ico">${OP.tipoDe(carta, l.producto, l.nombre).ico}</i>${esc(l.nombre)}
         ${l.opciones.map(opPantalla).join('')}
         ${l.nota ? `<small class="nota">⚠ ${esc(l.nota)}</small>` : ''}</li>`).join('')}
+        ${vista === 'barra' ? p.lineas.filter(l => comboBarra(l).length).map(l => `<li class="combo-barra"><b>${l.cantidad}×</b><i class="ico">🍱</i>Para ${esc(l.nombre)} <small>(lo demás, cocina)</small>
+          ${comboBarra(l).map(opPantalla).join('')}${l.nota ? `<small class="nota">⚠ ${esc(l.nota)}</small>` : ''}</li>`).join('') : ''}
         ${(p.anuladas || []).filter(l => !vista || puesto(l) === vista).map(l => `<li class="quitada"><b>${l.cantidad}×</b>${esc(l.nombre)}<small class="nota">✕ QUITADO · ${esc(l.motivo || '')}</small></li>`).join('')}</ul>
       ${otro ? `<p class="ped-otro">+ ${otro} ${vista === 'barra' ? 'en cocina' : 'en barra'}${vista === 'cocina' && tiene(p, 'barra') ? (barraLista(p) ? ' · ✓ listas' : ' · pendientes') : ''}</p>` : ''}
       ${!vista && tiene(p, 'barra') && barraLista(p) && tiene(p, 'cocina') ? '<p class="ped-otro">🍹 Bebidas listas ✓</p>' : ''}
