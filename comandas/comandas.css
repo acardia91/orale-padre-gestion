@@ -279,3 +279,6 @@ button,.b,a,li[data-linea]{touch-action:manipulation}
 /* Combo en la vista de barra: lo que le toca a barra de un combo de cocina */
 .ped-lineas li.combo-barra{border-left:4px dashed #7C2430;padding-left:8px;background:#FBF1F2}
 .ped-lineas li.combo-barra small{color:#6b5b5e;font-weight:600}
+
+/* Lo que lleva siempre un producto (Trio Lalala, chips/nachos de los combos) */
+.ped-lineas small.lleva{display:block;font-weight:800;color:#7C2430;font-size:.95em}

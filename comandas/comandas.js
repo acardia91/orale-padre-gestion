@@ -294,6 +294,7 @@
         <div class="ped-hora"><b>${hhmm(rec)}</b>${cuando}</div>
       </div>
       <ul class="ped-lineas">${lineas.map(l => `<li class="${!vista && puesto(l) === 'barra' ? 'de-barra' : ''}${hechas.has(l._i) ? ' hecha' : ''}" ${p.en_espera ? '' : `data-linea="${l._i}" data-id="${p.id}" role="button" title="Tocar para marcarlo hecho"`}><b>${l.cantidad}×</b><i class="ico">${OP.tipoDe(carta, l.producto, l.nombre).ico}</i>${esc(l.nombre)}
+        ${(() => { const pr = carta && (carta.productos || []).find(x => x.id === l.producto); return pr && pr.lleva ? `<small class="lleva">Lleva: ${esc(pr.lleva)}</small>` : ''; })()}
         ${l.opciones.map(opPantalla).join('')}
         ${l.nota ? `<small class="nota">⚠ ${esc(l.nota)}</small>` : ''}</li>`).join('')}
         ${vista === 'barra' ? p.lineas.filter(l => comboBarra(l).length).map(l => `<li class="combo-barra"><b>${l.cantidad}×</b><i class="ico">🍱</i>Para ${esc(l.nombre)} <small>(lo demás, cocina)</small>
