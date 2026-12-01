@@ -20,6 +20,9 @@
     #dlg-impresora input[type=radio],#dlg-impresora input[type=checkbox]{width:20px;height:20px;min-width:20px;padding:0;margin:1px 0 0;flex:none;accent-color:#7C2430}
     #dlg-impresora{max-height:92dvh;overflow:auto}
     #dlg-impresora label{font-weight:500;color:inherit}
+    #dlg-impresora [hidden]{display:none!important}
+    .imp-mal{background:#fde2e2!important;color:#7C2430!important;box-shadow:inset 0 0 0 3px #c0392b!important;animation:imp-mal 1.2s ease-in-out infinite alternate}
+    @keyframes imp-mal{to{box-shadow:inset 0 0 0 3px rgba(192,57,43,.25)}}
     @media print{
       @page{size:${papel()}mm auto;margin:0}
       html,body{background:#fff!important;color:#000!important;padding:0!important;margin:0!important}
@@ -166,36 +169,78 @@
   }
   function rawbt(raiz, cajon) { enviaRawbt(escpos(raiz, cajon)); }
   /* ── Epson por red (ePOS-Print): el ESC/POS en hexadecimal dentro de <command>.
-     Se envían de uno en uno (cola) para que dos tickets seguidos no se mezclen. ── */
+     Se envían de uno en uno (cola) para que dos tickets seguidos no se mezclen.
+     Si uno no sale, se guarda para "Reintentar" y el aviso lleva a la ayuda paso a paso. ── */
   let colaEpson = Promise.resolve();
+  let fallido = null;   // último ticket que no salió (bytes), para reintentar
+  const EST = { EX_TIMEOUT: 'no contesta a tiempo', EPTR_COVER_OPEN: 'la tapa está abierta', EPTR_REC_EMPTY: 'no le queda papel', EX_ENPC_TIMEOUT: 'está ocupada',
+    DeviceNotFound: 'no encuentra la impresora', EPTR_AUTOMATICAL: 'error de la impresora (revisa papel y cuchilla)', EPTR_UNRECOVERABLE: 'error grave: apágala y enciéndela',
+    EPTR_CUTTER: 'se ha atascado la cuchilla: abre la tapa, quita el papel enganchado y ciérrala', EPTR_MECHANICAL: 'error de la impresora: abre y cierra la tapa' };
+  // Qué paso de la ayuda arregla cada fallo.
+  const PASO_DE = { EPTR_COVER_OPEN: 1, EPTR_REC_EMPTY: 1, EPTR_AUTOMATICAL: 1, EPTR_UNRECOVERABLE: 1, EPTR_CUTTER: 1, EPTR_MECHANICAL: 1 };
+  function marcaBoton(mal) {
+    ['b-impresora', 'p-impresora'].forEach(id => { const b = document.getElementById(id); if (b) { b.classList.toggle('imp-mal', !!mal); if (mal) b.title = 'La impresora no está imprimiendo: pulsa para arreglarlo'; } });
+  }
   function avisoImp(txt, malo) {
     let t = document.getElementById('imp-aviso');
     if (!t) { t = document.createElement('div'); t.id = 'imp-aviso'; t.setAttribute('role', 'status');
-      t.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);padding:12px 16px;border-radius:12px;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)';
+      t.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);padding:12px 16px;border-radius:12px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)';
       document.body.appendChild(t); }
-    t.style.background = malo ? '#7C2430' : '#1f5130'; t.style.color = '#fff'; t.innerHTML = txt; t.hidden = false;
-    clearTimeout(avisoImp.t); avisoImp.t = setTimeout(() => { t.hidden = true; }, malo ? 12000 : 2500);
+    t.style.background = malo ? '#7C2430' : '#1f5130'; t.style.color = '#fff'; t.hidden = false;
+    const bt = 'font:700 15px system-ui,sans-serif;padding:9px 14px;border-radius:9px;border:0;cursor:pointer';
+    t.innerHTML = malo
+      ? `<div>${txt}</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          ${fallido ? `<button type="button" data-imp="reintentar" style="${bt};background:#fff;color:#7C2430">Reintentar</button>` : ''}
+          <button type="button" data-imp="ayuda" style="${bt};background:#f3d9a4;color:#3a1d0f">Cómo arreglarlo</button>
+          <button type="button" data-imp="cerrar" style="${bt};background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)">Cerrar</button></div>`
+      : txt;
+    t.onclick = e => {
+      const a = e.target.closest('[data-imp]'); if (!a) return;
+      t.hidden = true;
+      if (a.dataset.imp === 'reintentar' && fallido) { const b = fallido; fallido = null; enviaEpson(b); }
+      if (a.dataset.imp === 'ayuda') {   // por el botón de la pantalla, para que salgan también sus opciones (comandas, QR)
+        const bi = document.getElementById('b-impresora') || document.getElementById('p-impresora');
+        if (bi) { bi.click(); const ay = document.getElementById('imp-ayuda'); if (ay) ay.open = true; } else ajustesImpresora({ ayuda: true });
+      }
+    };
+    clearTimeout(avisoImp.t);
+    if (!malo) avisoImp.t = setTimeout(() => { t.hidden = true; }, 2500);   // los fallos se quedan hasta que alguien los cierra
+  }
+  // Habla con la Epson. b = bytes ESC/POS (vacío = sólo pregunta cómo está, no imprime nada).
+  // Devuelve { ok, code, motivo, paso }; paso = número del paso de la ayuda que lo arregla.
+  async function hablaEpson(b) {
+    const ip = ipEpson();
+    if (!ip) return { ok: false, motivo: 'falta escribir la IP de la impresora', paso: 3 };
+    const hex = Array.from(b || [], x => x.toString(16).padStart(2, '0')).join('');
+    const xml = '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>' +
+      '<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">' + (hex ? '<command>' + hex + '</command>' : '') + '</epos-print></s:Body></s:Envelope>';
+    const url = `https://${ip}/cgi-bin/epos/service.cgi?devid=local_printer&timeout=10000`;
+    const ctl = window.AbortController ? new AbortController() : null;
+    const reloj = setTimeout(() => ctl && ctl.abort(), 12000);
+    const t0 = Date.now();
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: '""' }, body: xml, signal: ctl ? ctl.signal : undefined });
+      const txt = await r.text();
+      const ok = /success="true"/.test(txt); const code = (txt.match(/code="([^"]*)"/) || [])[1] || '';
+      if (ok) { guarda('op-imp-ok', new Date().toISOString()); marcaBoton(false); return { ok: true }; }
+      return { ok: false, code, motivo: EST[code] || code || 'error desconocido', paso: PASO_DE[code] || 1 };
+    } catch (e) {
+      // Falla al instante: casi siempre es que esta tablet no ha aceptado el certificado o no tiene permiso de red local.
+      // Tarda y no contesta: apagada, IP equivocada o la tablet está en otra wifi.
+      return Date.now() - t0 < 2500
+        ? { ok: false, motivo: 'esta tablet aún no tiene permiso para hablar con la impresora (o la IP no es la suya)', paso: 4 }
+        : { ok: false, motivo: 'no contesta: está apagada, la IP no es la buena o la tablet está en otra wifi', paso: 2 };
+    } finally { clearTimeout(reloj); }
   }
   function enviaEpson(b, silencioso) {
-    const ip = ipEpson();
-    if (!ip) { alert('Falta la IP de la impresora: pulsa 🖨 Impresora y escríbela (sale en su hoja de prueba).'); return Promise.resolve(false); }
-    const hex = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
-    const xml = '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>' +
-      '<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print"><command>' + hex + '</command></epos-print></s:Body></s:Envelope>';
-    const url = `https://${ip}/cgi-bin/epos/service.cgi?devid=local_printer&timeout=10000`;
-    const EST = { EX_TIMEOUT: 'no contesta a tiempo', EPTR_COVER_OPEN: 'la tapa está abierta', EPTR_REC_EMPTY: 'no le queda papel', EX_ENPC_TIMEOUT: 'está ocupada',
-      DeviceNotFound: 'no encuentra la impresora', EPTR_AUTOMATICAL: 'error de la impresora (revisa papel y cuchilla)', EPTR_UNRECOVERABLE: 'error grave: apágala y enciéndela' };
+    if (!ipEpson()) { fallido = b; marcaBoton(true); avisoImp('No sé dónde está la impresora: falta su IP.', true); return Promise.resolve(false); }
     const vez = colaEpson.then(async () => {
-      try {
-        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: '""' }, body: xml });
-        const txt = await r.text();
-        const ok = /success="true"/.test(txt); const code = (txt.match(/code="([^"]*)"/) || [])[1] || '';
-        if (!ok) avisoImp(`La impresora no ha impreso: ${esc(EST[code] || code || 'error desconocido')}.`, true);
-        return ok;
-      } catch (e) {
-        avisoImp(`No llego a la impresora (${esc(ip)}). Comprueba que está encendida y en la misma red. Si Chrome pregunta por <b>dispositivos de la red local</b>, pulsa <b>Permitir</b>. Si es la primera vez en este equipo, abre <a href="https://${esc(ip)}/" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">https://${esc(ip)}</a>, acepta el aviso de seguridad y vuelve a probar.`, true);
-        return false;
+      const r = await hablaEpson(b);
+      if (!r.ok) {
+        fallido = b; marcaBoton(true);
+        if (!silencioso) avisoImp(`🖨 El ticket NO ha salido: ${esc(r.motivo)}.`, true);
       }
+      return r.ok;
     });
     colaEpson = vez.catch(() => false);
     return vez;
@@ -205,76 +250,129 @@
     location.href = 'intent:base64,' + btoa(bin) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
   }
 
-  /* ── Botón 🖨: elegir impresora en esta tablet y probarla ── */
+  /* ── Botón 🖨: estado de la impresora, "Comprobar", ayuda paso a paso y ajustes ── */
   let opcionesImp = {};
+  const S = 'display:flex;gap:10px;align-items:flex-start';
+  const PASOS = [
+    ['Mírala', 'Encendida, con la luz <b>verde fija</b>, la tapa bien cerrada y con papel. Si hay una luz <b>roja</b> o parpadea: falta papel o la tapa está mal cerrada. Ábrela, coloca el rollo y ciérrala apretando hasta que haga clic.'],
+    ['Cable y wifi', 'El <b>cable de red</b> bien metido en la impresora (por detrás) y en el router: la lucecita del conector tiene que estar encendida. Esta tablet tiene que estar en la <b>wifi del local</b> (no en datos móviles ni en otra wifi).'],
+    ['La IP de la impresora', 'Apágala. Mantén pulsado el botón <b>FEED</b> y enciéndela; suelta cuando empiece a imprimir. En el papel busca <b>IP Address</b> (algo como 192.168.1.133) y escríbela aquí: <input id="imp-ip" inputmode="decimal" placeholder="192.168.1.133" autocomplete="off" style="display:block;margin-top:6px;width:100%;max-width:240px;font:600 17px system-ui;padding:9px 11px;border:2px solid #d9cbbd;border-radius:9px">'],
+    ['Dar permiso a esta tablet', 'Pulsa <button class="b" type="button" id="imp-abrir" style="margin:4px 0">Abrir la impresora</button>. Sale un aviso de seguridad: es normal. Pulsa <b>Avanzado</b> (en iPad: <b>Mostrar detalles</b>) y luego <b>Acceder</b> o <b>Visitar sitio web</b>. Cuando veas la página de Epson, cierra esa pestaña y vuelve aquí. Hay que hacerlo <b>una vez en cada tablet</b> y otra vez si cambia la IP.'],
+    ['Permitir la red local', 'Si el navegador pregunta si esta página puede <b>buscar o conectarse a dispositivos de la red local</b>, pulsa <b>Permitir</b>. Si ya dijiste que no: toca el candado junto a la dirección → Permisos → Red local → Permitir.'],
+    ['Comprobar', 'Pulsa <b>Comprobar</b> arriba. Si sigue en rojo: apaga y enciende la impresora, espera 1 minuto y vuelve a comprobar. Si aun así no va, avisa al encargado con lo que pone en rojo.'],
+  ];
   function ajustesImpresora(opciones = {}) {
     opcionesImp = opciones;
     let d = document.getElementById('dlg-impresora');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'dlg-impresora'; d.className = 'dlg';
-      d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;min-width:min(420px,86vw)">
+      d.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;min-width:min(460px,88vw);max-width:560px">
         <h2 style="margin:0">Impresora de esta tablet</h2>
-        <label style="display:flex;gap:10px;align-items:flex-start"><input type="radio" name="imp" value="navegador"> <span><b>Navegador</b><br><small>Sale el diálogo de imprimir (o directo si Chrome está en modo kiosco).</small></span></label>
-        <label style="display:flex;gap:10px;align-items:flex-start"><input type="radio" name="imp" value="epson"> <span><b>Epson por red · recomendado</b><br><small>Directo a la Epson (TM-m30III) por cable de red o wifi, sin diálogo. iPad, ordenador o cualquier tablet.</small></span></label>
-        <div id="imp-epson" style="display:flex;flex-direction:column;gap:6px;background:#f6f1eb;border-radius:10px;padding:10px 12px">
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:14px"><b>IP de la impresora</b><input id="imp-ip" inputmode="decimal" placeholder="192.168.1.133" autocomplete="off" style="font:inherit;padding:8px 10px;border:1px solid #d9cbbd;border-radius:8px"></label>
-          <small>Sale en su hoja de prueba (apágala y enciéndela con FEED pulsado). La <b>primera vez en cada equipo</b>: abre <a id="imp-ip-link" href="#" target="_blank" rel="noopener">la impresora</a>, pulsa "Avanzado → Acceder" (o "Visitar sitio") para aceptar su certificado, y vuelve aquí.</small>
+        <div id="imp-estado" style="border-radius:12px;padding:12px 14px;font:600 16px/1.35 system-ui,sans-serif"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="b b-ok" type="button" id="imp-comprobar" style="font-size:16px;padding:12px 18px">Comprobar</button>
+          <button class="b" type="button" id="imp-prueba" style="font-size:16px;padding:12px 18px">Imprimir prueba</button>
+          ${opciones.local ? '<button class="b" type="button" id="imp-qr-pedir" title="Imprime un QR que lleva a la carta para pedir desde el móvil">QR para pedir</button>' : ''}
         </div>
-        <label style="display:flex;gap:10px;align-items:flex-start"><input type="radio" name="imp" value="rawbt"> <span><b>RawBT (Android)</b><br><small>Con la app RawBT: Bluetooth, USB o red, sin diálogo.</small></span></label>
-        <details style="background:#f6f1eb;border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">Cómo dejarla funcionando (5 minutos)</summary>
-          <ol style="margin:8px 0 4px;padding-left:20px;font-size:13.5px;line-height:1.45">
-            <li>Enciende la impresora y conéctala: <b>Bluetooth</b> (emparéjala en Ajustes → Bluetooth de la tablet; el PIN suele ser 0000 o 1234), <b>USB</b> (cable a la tablet, con adaptador OTG) o <b>red</b> (cable a router/wifi; apunta su IP, sale al imprimir su hoja de prueba manteniendo FEED al encenderla).</li>
-            <li>En la tablet instala <b>RawBT</b> desde Google Play y ábrela.</li>
-            <li>En RawBT → Ajustes: <b>Conexión</b> = Bluetooth / USB / Red (IP y puerto 9100) y elige tu impresora. <b>Driver</b> = ESC/POS. <b>Papel</b> = el de tu impresora (80 o 58 mm).</li>
-            <li>Aquí arriba marca <b>RawBT</b> y abajo el ancho de papel.</li>
-            <li>Pulsa <b>Imprimir prueba</b>. La primera vez Android pregunta con qué abrirlo: elige RawBT y <b>"Siempre"</b>.</li>
-            <li>Si las tildes o el € salen raros, activa "Quitar tildes". Si tienes cajón enchufado a la impresora, activa "Tengo cajón" y prueba.</li>
+        <details id="imp-ayuda" style="background:#f6f1eb;border-radius:12px;padding:10px 14px"><summary style="cursor:pointer;font:800 16px system-ui,sans-serif">¿No imprime? Sigue estos pasos</summary>
+          <ol id="imp-pasos" style="margin:10px 0 4px;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.45">
+            ${PASOS.map(([t, x], i) => `<li data-paso="${i + 1}" style="display:flex;gap:10px;border-radius:10px;padding:8px"><b style="flex:none;width:28px;height:28px;border-radius:50%;background:#7C2430;color:#fff;display:grid;place-items:center">${i + 1}</b><div><b>${t}.</b> ${x}</div></li>`).join('')}
           </ol></details>
-        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><b style="font-size:14px">Papel:</b>
-          <label style="display:flex;gap:6px"><input type="radio" name="imp-papel" value="80"> 80 mm</label>
-          <label style="display:flex;gap:6px"><input type="radio" name="imp-papel" value="58"> 58 mm</label></div>
-        <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="imp-cajon"> <span><b>Tengo cajón portamonedas</b> enchufado a la impresora<br><small>Se abre solo al cobrar en efectivo (con Epson por red o RawBT).</small></span></label>
-        <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="imp-sintildes"> <span>Quitar tildes y € <small>(sólo si salen símbolos raros)</small></span></label>
-        <div id="imp-comandas" hidden style="border-top:1px solid #e3d8cc;padding-top:10px;display:flex;flex-direction:column;gap:8px">
-          <b>Comandas en papel (sin pantalla en cocina)</b>
-          <label style="display:flex;gap:10px"><input type="radio" name="impc" value="no"> <span>No imprimir: hay pantalla de Comandas en cocina</span></label>
-          <label style="display:flex;gap:10px"><input type="radio" name="impc" value="junta"> <span>Imprimir una comanda con todo al enviar</span></label>
-          <label style="display:flex;gap:10px"><input type="radio" name="impc" value="separada"> <span>Imprimir separada: un ticket para <b>cocina</b> y otro para <b>barra</b></span></label>
-          <small>Lo que va a cocina o a barra se decide en admin → Carta. Los pedidos de la web y del QR se imprimen con el botón "🖨 Por imprimir".</small>
-        </div>
-        <p id="imp-nota" style="margin:0;font-size:13px"></p>
-        <div class="dlg-pie" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="b" type="button" id="imp-cajon-prueba">Probar cajón</button><button class="b" type="button" id="imp-prueba">Imprimir prueba</button>${opciones.local ? '<button class="b" type="button" id="imp-qr-pedir" title="Imprime un QR que lleva a la carta para pedir desde el móvil">🖨 QR para pedir</button>' : ''}<button class="b b-ok" value="ok">Listo</button></div>
+        <details id="imp-otros" style="border-top:1px solid #e3d8cc;padding-top:10px"><summary style="cursor:pointer;font-weight:700">Ajustes de la impresora</summary>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          <b style="font-size:14px">Tipo de impresora</b>
+          <label style="${S}"><input type="radio" name="imp" value="epson"> <span><b>Epson por red · la de los locales</b><br><small>Directo a la Epson (TM-m30III) por cable de red, sin diálogo.</small></span></label>
+          <label style="${S}"><input type="radio" name="imp" value="rawbt"> <span><b>RawBT (Android)</b><br><small>Con la app RawBT: Bluetooth, USB o red.</small></span></label>
+          <label style="${S}"><input type="radio" name="imp" value="navegador"> <span><b>Navegador</b><br><small>Sale el diálogo de imprimir del navegador.</small></span></label>
+          <details id="imp-rawbt" style="background:#f6f1eb;border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">Cómo dejar RawBT funcionando</summary>
+            <ol style="margin:8px 0 4px;padding-left:20px;font-size:13.5px;line-height:1.45">
+              <li>Conecta la impresora: <b>Bluetooth</b> (emparéjala en Ajustes → Bluetooth; PIN 0000 o 1234), <b>USB</b> (cable OTG) o <b>red</b>.</li>
+              <li>Instala <b>RawBT</b> desde Google Play. En sus Ajustes: Conexión = la tuya, Driver = ESC/POS, Papel = 80 o 58 mm.</li>
+              <li>Pulsa <b>Imprimir prueba</b>; la primera vez elige RawBT y <b>"Siempre"</b>.</li>
+            </ol></details>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><b style="font-size:14px">Papel:</b>
+            <label style="display:flex;gap:6px"><input type="radio" name="imp-papel" value="80"> 80 mm</label>
+            <label style="display:flex;gap:6px"><input type="radio" name="imp-papel" value="58"> 58 mm</label></div>
+          <label style="${S}"><input type="checkbox" id="imp-cajon"> <span><b>Tengo cajón portamonedas</b> enchufado a la impresora<br><small>Se abre solo al cobrar en efectivo.</small></span></label>
+          <label style="${S}"><input type="checkbox" id="imp-sintildes"> <span>Quitar tildes y € <small>(sólo si salen símbolos raros)</small></span></label>
+          <div id="imp-comandas" hidden style="border-top:1px solid #e3d8cc;padding-top:10px;display:flex;flex-direction:column;gap:8px">
+            <b>Comandas en papel (sin pantalla en cocina)</b>
+            <label style="display:flex;gap:10px"><input type="radio" name="impc" value="no"> <span>No imprimir: hay pantalla de Comandas en cocina</span></label>
+            <label style="display:flex;gap:10px"><input type="radio" name="impc" value="junta"> <span>Imprimir una comanda con todo al enviar</span></label>
+            <label style="display:flex;gap:10px"><input type="radio" name="impc" value="separada"> <span>Imprimir separada: un ticket para <b>cocina</b> y otro para <b>barra</b></span></label>
+            <small>Lo que va a cocina o a barra se decide en admin → Carta. Los pedidos de la web y del QR se imprimen con el botón "Por imprimir".</small>
+          </div>
+          <button class="b" type="button" id="imp-cajon-prueba" style="align-self:flex-start">Probar cajón</button>
+          </div></details>
+        <div class="dlg-pie" style="display:flex;gap:8px;justify-content:flex-end"><button class="b b-ok" value="ok">Listo</button></div>
       </form>`;
       document.body.appendChild(d);
       d.addEventListener('change', e => {
-        if (e.target.name === 'imp') { try { localStorage.setItem(PREF, e.target.value); } catch (x) {} nota(); }
-        if (e.target.id === 'imp-ip') { guarda('op-imp-ip', e.target.value.trim()); nota(); }
+        if (e.target.name === 'imp') { guarda(PREF, e.target.value); pinta(); }
         if (e.target.name === 'imp-papel') { guarda('op-imp-papel', e.target.value); pintaCSS(); }
         if (e.target.id === 'imp-cajon') guarda('op-imp-cajon', e.target.checked ? '1' : '0');
         if (e.target.id === 'imp-sintildes') guarda('op-imp-sintildes', e.target.checked ? '1' : '0');
-        if (e.target.name === 'impc') { try { localStorage.setItem('op-imprimir-comanda', e.target.value); } catch (x) {} if (typeof opcionesImp.alCambiar === 'function') opcionesImp.alCambiar(); }
+        if (e.target.name === 'impc') { guarda('op-imprimir-comanda', e.target.value); if (typeof opcionesImp.alCambiar === 'function') opcionesImp.alCambiar(); }
       });
-      d.querySelector('#imp-ip').addEventListener('input', e => { guarda('op-imp-ip', e.target.value.trim()); nota(); });
+      // La IP se guarda al escribirla (quitando espacios y "https://" si alguien la pega así).
+      d.querySelector('#imp-ip').addEventListener('input', e => {
+        guarda('op-imp-ip', e.target.value.replace(/^\s*https?:\/\//i, '').replace(/[\/\s].*$/, '').trim()); estado(null); });
+      d.querySelector('#imp-abrir').onclick = () => {
+        if (!ipEpson()) { estado({ ok: false, motivo: 'primero escribe la IP de la impresora (paso 3)', paso: 3 }); return; }
+        window.open(`https://${ipEpson()}/`, '_blank', 'noopener');
+      };
+      d.querySelector('#imp-comprobar').onclick = comprobar;
       d.querySelector('#imp-cajon-prueba').onclick = () => abrirCajon(false);
       const bq = d.querySelector('#imp-qr-pedir'); if (bq) bq.onclick = () => qrPedir(typeof opcionesImp.local === 'function' ? opcionesImp.local() : opcionesImp.local);
-      d.querySelector('#imp-prueba').onclick = () => imprimir(`<div class="c g">ÓRALE PADRE</div><div class="c">Prueba de impresora</div><hr>
-        <div class="l"><span><b>2×</b> Burrito de cochinita</span><span>19,80 €</span></div><div class="op">+ Guacamole</div><div class="nota">!! Sin cebolla</div>
-        <hr><div class="l tot"><span>TOTAL</span><span>19,80 €</span></div><div class="c">Áéíóú ñ ¿¡ € · ${new Date().toLocaleString('es-ES')}</div>
-        <div class="c peq">Papel ${papel()} mm · ${'1234567890'.repeat(5).slice(0, papel() === '58' ? 32 : 48)}</div>`);
+      d.querySelector('#imp-prueba').onclick = async () => {
+        const r = await imprimir(`<div class="c g">ÓRALE PADRE</div><div class="c">Prueba de impresora</div><hr>
+          <div class="l"><span><b>2×</b> Burrito de cochinita</span><span>19,80 €</span></div><div class="op">+ Guacamole</div><div class="nota">!! Sin cebolla</div>
+          <hr><div class="l tot"><span>TOTAL</span><span>19,80 €</span></div><div class="c">Áéíóú ñ ¿¡ € · ${new Date().toLocaleString('es-ES')}</div>
+          <div class="c peq">Papel ${papel()} mm · ${'1234567890'.repeat(5).slice(0, papel() === '58' ? 32 : 48)}</div>`);
+        if (modo() === 'epson') { document.getElementById('imp-aviso') && (document.getElementById('imp-aviso').hidden = true); estado(r ? { ok: true, prueba: true } : await hablaEpson()); }
+      };
+      // Al volver de aceptar el certificado en otra pestaña, se comprueba sola.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && d.open && modo() === 'epson' && ipEpson()) comprobar(); });
     }
-    const nota = () => {
-      d.querySelector('#imp-nota').textContent = modo() === 'rawbt' && !esAndroid ? 'Ojo: esta pantalla no es Android; RawBT sólo funciona en tablets Android.' : '';
-      d.querySelector('#imp-epson').hidden = modo() !== 'epson';
-      d.querySelector('#imp-epson').style.display = modo() === 'epson' ? 'flex' : 'none';
-      d.querySelector('#imp-ip-link').href = ipEpson() ? `https://${ipEpson()}/` : '#';
-    };
+    function estado(r) {
+      const e = d.querySelector('#imp-estado');
+      const okAt = lee('op-imp-ok', '');
+      const ultima = okAt ? 'Imprimió bien por última vez: ' + new Date(okAt).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '.' : '';
+      let fondo = '#efe7dd', color = '#3a1d0f', txt;
+      if (modo() !== 'epson') txt = modo() === 'rawbt' ? (esAndroid ? 'Imprime con la app RawBT. Pulsa "Imprimir prueba".' : 'Ojo: RawBT sólo funciona en tablets Android. Elige "Epson por red" en Ajustes.')
+        : 'Esta tablet imprime con el diálogo del navegador. Si tenéis la Epson por red, elige "Epson por red" en Ajustes (abajo).';
+      else if (!r) txt = (ipEpson() ? `Epson en <b>${esc(ipEpson())}</b>. Pulsa <b>Comprobar</b>.` : 'Falta la IP de la impresora: mira el <b>paso 3</b>.') + (ultima ? `<br><small style="font-weight:500">${ultima}</small>` : '');
+      else if (r.cargando) txt = 'Comprobando la impresora… (puede tardar unos segundos)';
+      else if (r.ok) { fondo = '#1f5130'; color = '#fff'; txt = r.prueba ? '✓ Ha salido la prueba. La impresora funciona.' : `✓ Conectada (${esc(ipEpson())}). Todo bien: ya puedes imprimir.`; fallido && (txt += '<br><small>Había un ticket sin salir: pulsa Reintentar en el aviso.</small>'); }
+      else { fondo = '#7C2430'; color = '#fff'; txt = `✗ No imprime: ${esc(r.motivo)}.` + (r.paso ? ` <b>Mira el paso ${r.paso}</b> ↓` : ''); }
+      e.style.background = fondo; e.style.color = color; e.innerHTML = txt;
+      d.querySelectorAll('#imp-pasos [data-paso]').forEach(li => { const marca = r && !r.ok && +li.dataset.paso === r.paso; li.style.background = marca ? '#fff3c4' : ''; li.style.outline = marca ? '2px solid #d9a400' : ''; });
+      if (r && !r.ok && r.paso) { d.querySelector('#imp-ayuda').open = true; const li = d.querySelector(`#imp-pasos [data-paso="${r.paso}"]`); li && li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      if (r && r.ok && fallido) { const b = fallido; fallido = null; enviaEpson(b); }   // si había uno sin salir, sale ahora
+    }
+    async function comprobar() {
+      if (modo() !== 'epson') { estado(null); return; }
+      estado({ cargando: true });
+      estado(await hablaEpson());   // pregunta sin imprimir nada
+    }
+    function pinta() {
+      const ep = modo() === 'epson';
+      d.querySelector('#imp-comprobar').hidden = !ep;
+      d.querySelector('#imp-ayuda').hidden = !ep;
+      d.querySelector('#imp-rawbt').hidden = modo() !== 'rawbt';
+      estado(null);
+    }
     d.querySelector('#imp-ip').value = ipEpson();
-    d.querySelectorAll('[name=imp]').forEach(r => { r.checked = r.value === modo(); }); nota();
+    d.querySelectorAll('[name=imp]').forEach(r => { r.checked = r.value === modo(); });
     d.querySelectorAll('[name=imp-papel]').forEach(r => { r.checked = r.value === papel(); });
     d.querySelector('#imp-cajon').checked = conCajon(); d.querySelector('#imp-sintildes').checked = sinTildes();
     d.querySelector('#imp-comandas').hidden = !opciones.comandas;
     d.querySelectorAll('[name=impc]').forEach(r => { r.checked = r.value === prefComanda(); });
-    d.showModal();
+    d.querySelector('#imp-otros').open = modo() !== 'epson' && !lee(PREF, '');
+    pinta();
+    d.querySelector('#imp-ayuda').open = !!opciones.ayuda || !ipEpson();
+    if (!d.open) d.showModal();
+    if (modo() === 'epson') { if (ipEpson()) comprobar(); else estado({ ok: false, motivo: 'falta escribir la IP de la impresora', paso: 3 }); }   // al abrir, se comprueba sola
   }
 
   const lineasHTML = (lineas, precios = true) => lineas.map(l => `
