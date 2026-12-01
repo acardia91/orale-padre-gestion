@@ -80,7 +80,7 @@
     const p = id ? prod(id) : { id: null, nombre: '', desc: '', alergenos: [], foto: null, precio: 0, agotado: false, alcohol: false, oculto: false, grupos: [] };
     editando = id; fotoTmp = p.foto;
     $('#fp-titulo').textContent = id ? 'Editar producto' : 'Nuevo producto';
-    $('#fp-nombre').value = p.nombre; $('#fp-precio').value = id ? aEur(p.precio) : ''; $('#fp-precio-local').value = id && Number.isInteger(p.precio_local) ? aEur(p.precio_local) : ''; $('#fp-desc').value = p.desc || '';
+    $('#fp-nombre').value = p.nombre; $('#fp-precio').value = id ? aEur(p.precio) : ''; $('#fp-precio-local').value = id && Number.isInteger(p.precio_local) ? aEur(p.precio_local) : ''; $('#fp-desc').value = p.desc || ''; $('#fp-lleva').value = p.lleva || '';
     $('#fp-coste').value = id && costes[id] ? aEur(costes[id].coste) : '';
     $('#fp-coste-fuente').textContent = id && costes[id] ? (costes[id].fuente || '') : 'Si lo dejas vacío, no cuenta en el gasto en producto.';
     $('#fp-cat').innerHTML = carta.categorias.map(c => `<option value="${c.clave}">${esc(c.nombre)}</option>`).join('');
@@ -135,7 +135,7 @@
     const pl = $('#fp-precio-local').value.trim() ? aCent($('#fp-precio-local').value) : undefined;
     if (pl === null || pl < 0) return err('El precio en el local no es válido. Escríbelo así: 10,50 (o déjalo vacío)');
     if (!carta.categorias.length) return err('Primero crea una categoría.');
-    const datos = { nombre, precio, precio_local: pl === precio ? undefined : pl, desc: $('#fp-desc').value.trim(), foto: fotoTmp || null,
+    const datos = { nombre, precio, precio_local: pl === precio ? undefined : pl, desc: $('#fp-desc').value.trim(), lleva: $('#fp-lleva').value.trim() || undefined, foto: fotoTmp || null,
       alergenos: [...dp.querySelectorAll('#fp-alerg input:checked')].map(i => i.value),
       quitar: (() => { const q = [...new Set(partesQ().map(x => x.slice(0, 30)))].slice(0, 12); return q.length ? q : undefined; })(),
       grupos: [...dp.querySelectorAll('#fp-grupos input:checked')].map(i => i.value),
