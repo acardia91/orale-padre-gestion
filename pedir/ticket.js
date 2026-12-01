@@ -293,18 +293,21 @@
     if (c === 'extra') return `<div class="extra k2">+ EXTRA ${esc(String(o.nombre).replace(/^(con\s+)?extra\s*:?\s*/i, '').toUpperCase())}</div>`;
     return `<div class="op k2">+ ${esc(o.nombre)}</div>`;
   };
-  const lineaCocina = l => `
+  // «lleva»: lo que trae siempre un producto (p. ej. Trio Lalala = Baby Cochinita + Chancho + Don Pastor), sale bajo el nombre.
+  const llevaDe = (carta, id) => { const p = carta && (carta.productos || []).find(x => x.id === id); return p && p.lleva ? String(p.lleva) : ''; };
+  const lineaCocina = (l, carta) => `
     <div class="k">${l.cantidad}x ${esc(l.nombre)}</div>
+    ${!/^Para /.test(l.nombre || '') && llevaDe(carta, l.producto) ? `<div class="extra">LLEVA: ${esc(llevaDe(carta, l.producto))}</div>` : ''}
     ${(l.opciones || []).map(opcionCocina).join('')}
     ${l.nota ? `<div class="quita">!! ${esc(l.nota)}</div>` : ''}
     <div class="esp"></div>`;
   function lineasCocina(lineas, carta) {
     const OP = window.OP;
-    if (!carta || !OP.tipoDe) return lineas.map(lineaCocina).join('');
+    if (!carta || !OP.tipoDe) return lineas.map(l => lineaCocina(l, carta)).join('');
     const grupos = new Map();
     lineas.forEach(l => { const t = OP.tipoDe(carta, l.producto, l.nombre); if (!grupos.has(t)) grupos.set(t, []); grupos.get(t).push(l); });
     return [...grupos.entries()].sort((a, b) => OP.ordenTipo(a[0]) - OP.ordenTipo(b[0]))
-      .map(([t, ls]) => `<div class="sec">${t.nom}</div>` + ls.map(lineaCocina).join('')).join('');
+      .map(([t, ls]) => `<div class="sec">${t.nom}</div>` + ls.map(l => lineaCocina(l, carta)).join('')).join('');
   }
 
   // Para llevar: cuenta marcada así en el TPV, pedido de la web, o cuenta llamada "Llevar …".
