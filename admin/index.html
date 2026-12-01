@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="admin.css?v=202611291349">
+<link rel="stylesheet" href="admin.css?v=202612010946">
 </head>
 <body>
 
@@ -81,6 +81,12 @@
       </div>
     </header>
     <div class="kpis" id="r-kpis"></div>
+    <div class="panel" id="r-gestoria">
+      <div class="panel-cab"><h2>Paquete para la gestoría</h2>
+        <div class="botones"><input type="month" id="r-gmes" aria-label="Mes para la gestoría">
+          <button class="b b-mini b-ok" type="button" id="r-gexcel">Descargar Excel del mes</button></div></div>
+      <p class="nota" style="margin-top:0" id="r-gnota">Un Excel con todo el mes del local elegido (o de todos): resumen por local, facturas emitidas con su IVA, facturas con NIF, ventas por día, cierres de caja, Uber y Glovo, y las ventas de Last App. Es lo que hay que mandar a la gestoría cada mes.</p>
+    </div>
     <div class="panel" id="r-locales-panel" hidden><h2>Por local</h2><div class="tabla-wrap"><table class="tabla" id="r-locales"></table></div></div>
     <div class="dos-col">
       <div class="panel"><h2>Ventas por hora</h2><div class="barras" id="r-horas"></div></div>
@@ -894,28 +900,29 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202611291349"></script>
-<script src="/pedir/acceso.js?v=202611291349"></script>
-<script src="/pedir/plano.js?v=202611291349"></script>
+<script src="/pedir/api.js?v=202612010946"></script>
+<script src="/pedir/acceso.js?v=202612010946"></script>
+<script src="/pedir/plano.js?v=202612010946"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202611291349"></script>
-<script src="/pedir/factura.js?v=202611291349"></script>
-<script src="sec-plano.js?v=202611291349"></script>
-<script src="sec-resumen.js?v=202611291349"></script>
-<script src="sec-facturas.js?v=202611291349"></script>
-<script src="sec-carta.js?v=202611291349"></script>
-<script src="sec-local.js?v=202611291349"></script>
-<script src="sec-pedidos.js?v=202611291349"></script>
-<script src="sec-reservas.js?v=202611291349"></script>
-<script src="sec-clientes.js?v=202611291349"></script>
-<script src="sec-control.js?v=202611291349"></script>
-<script src="sec-panel.js?v=202611291349"></script>
-<script src="sec-delivery.js?v=202611291349"></script>
-<script src="sec-promos.js?v=202611291349"></script>
-<script src="sec-informes.js?v=202611291349"></script>
-<script src="sec-resenas.js?v=202611291349"></script>
-<script src="sec-equipo.js?v=202611291349"></script>
-<script src="admin.js?v=202611291349"></script>
+<script src="/pedir/ticket.js?v=202612010946"></script>
+<script src="/pedir/factura.js?v=202612010946"></script>
+<script src="sec-plano.js?v=202612010946"></script>
+<script src="gestoria.js?v=202612010946"></script>
+<script src="sec-resumen.js?v=202612010946"></script>
+<script src="sec-facturas.js?v=202612010946"></script>
+<script src="sec-carta.js?v=202612010946"></script>
+<script src="sec-local.js?v=202612010946"></script>
+<script src="sec-pedidos.js?v=202612010946"></script>
+<script src="sec-reservas.js?v=202612010946"></script>
+<script src="sec-clientes.js?v=202612010946"></script>
+<script src="sec-control.js?v=202612010946"></script>
+<script src="sec-panel.js?v=202612010946"></script>
+<script src="sec-delivery.js?v=202612010946"></script>
+<script src="sec-promos.js?v=202612010946"></script>
+<script src="sec-informes.js?v=202612010946"></script>
+<script src="sec-resenas.js?v=202612010946"></script>
+<script src="sec-equipo.js?v=202612010946"></script>
+<script src="admin.js?v=202612010946"></script>
 </body>
 </html>
 

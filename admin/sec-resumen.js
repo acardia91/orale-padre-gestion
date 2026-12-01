@@ -159,6 +159,21 @@
     };
     $('#r-desde').onchange = manual; $('#r-hasta').onchange = manual;
     $('#r-csv').onclick = csv;
+    // Paquete mensual para la gestoría (Excel). Por defecto, el mes pasado.
+    const m = new Date(); m.setDate(1); m.setMonth(m.getMonth() - 1);
+    if (!$('#r-gmes').value) $('#r-gmes').value = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`;
+    $('#r-gexcel').onclick = async () => {
+      const [a, mm] = $('#r-gmes').value.split('-').map(Number); if (!a || !mm) return;
+      const desde = new Date(a, mm - 1, 1), hasta = new Date(a, mm, 1);
+      const locales = LOCAL === '*' ? LOCALES : LOCALES.filter(l => l.id === LOCAL);
+      const b = $('#r-gexcel'), txt = b.textContent; b.disabled = true; b.textContent = 'Preparando…';
+      try {
+        const r = await OP.paqueteGestoria({ locales: locales.length ? locales : [{ id: LOCAL, nombre: LOCAL }], desde, hasta,
+          etiqueta: desde.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }) + (LOCAL === '*' ? ' · todos los locales' : ' · ' + nombreLocal(LOCAL)) });
+        $('#r-gnota').textContent = `Descargado ${r.archivo}: ${r.tickets} tickets, ${r.facturas} facturas con NIF, ${r.delivery} días de Uber/Glovo y ${r.lastapp} cuentas de Last App.`;
+      } catch (e) { alert('No se pudo preparar el Excel: ' + (e.message || e)); }
+      finally { b.disabled = false; b.textContent = txt; }
+    };
     $('#r-facturas').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (b) OP.imprimir(OP.ticketFactura(tickets.find(t => t.id === b.dataset.ver))); });
   }
 
