@@ -18,7 +18,7 @@
     try { lista = await api.equipo(); } catch (ex) { $('#eq-lista').innerHTML = `<tbody><tr><td class="nota">${esc(mensajeError(ex))}</td></tr></tbody>`; return; }
     $('#eq-lista').innerHTML = lista.length ? `<thead><tr><th>Persona</th><th>Rol</th><th>Entra en</th><th>PIN</th><th>Email</th><th>Última entrada</th><th></th></tr></thead><tbody>` +
       lista.map(e => `<tr class="${e.activo ? '' : 'apagado'}"><td><b>${esc(e.nombre)}</b><small>${esc(e.id)}${e.local_base ? ' · base ' + esc(e.local_base) : ''}</small></td>
-        <td>${e.rol === 'encargado' ? '<span class="tag verde">Encargado</span>' : '<span class="tag gris">Empleado</span>'}</td>
+        <td>${e.rol === 'encargado' && e.con_usuario && (e.locales || []).length >= Object.keys(LOC).length ? '<span class="tag verde">Administrador</span>' : e.rol === 'encargado' ? '<span class="tag verde">Encargado</span>' : '<span class="tag gris">Empleado</span>'}</td>
         <td>${(e.locales || []).map(l => `<span class="tag">${esc(LOC[l] || l)}</span>`).join('') || '<small>ninguno</small>'}</td>
         <td>${e.tiene_pin ? `<button class="b b-mini b-pin" type="button" data-pin="${esc(e.id)}">✓ Cambiar PIN</button>` : `<button class="b b-mini b-ok b-pin" type="button" data-pin="${esc(e.id)}">🔑 Poner PIN</button>`}</td>
         <td>${e.email ? esc(e.email) : '—'}${e.email && e.rol === 'encargado' ? `<small>${e.con_usuario ? 'tiene acceso al panel' : 'sin acceso al panel'}</small>` : ''}
