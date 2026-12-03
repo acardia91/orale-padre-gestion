@@ -265,7 +265,28 @@
     if (!silencio) timbre(); aviso(silencio ? '🔕 Sonido silenciado en este TPV' : '🔔 Sonido activado'); };
   pintaSonido();
   // QR para pedir: se imprime en la ticketera (o en la impresora del navegador si esta tablet no tiene térmica).
-  $('#b-qr').onclick = () => { if (confirm('¿Imprimir un QR que lleva a la carta para pedir desde el móvil?\n\nSirve para pegarlo en la barra, la ventana o las mesas. Siempre abre la carta publicada en ese momento.')) OP.imprimirQrPedir(LOCAL); };
+  // Botón QR: QR de cada mesa (pedir y pagar desde la mesa) o el QR general para pedir y recoger.
+  const mesasConQR = () => (mesas || []).filter(m => m.tipo !== 'deco' && m.activa !== false)
+    .map(m => m.qr_token || api.modo !== 'demo' ? m : { ...m, qr_token: 'demo' }).filter(m => m.qr_token);
+  $('#b-qr').onclick = () => {
+    const d = $('#dlg-qr'), lista = mesasConQR();
+    $('#qr-mesa').innerHTML = lista.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join('');
+    $('#qr-todas').textContent = `Todas las mesas (${lista.length})`;
+    $('#qr-todas').disabled = $('#qr-una').disabled = !lista.length;
+    $('#qr-como').textContent = OP.tieneTermica() ? 'Salen por la ticketera, un ticket por mesa.' : 'Esta tablet no tiene ticketera: se abren hojas A6 para imprimir en papel.';
+    const av = $('#qr-aviso');
+    if (!lista.length) { av.textContent = 'No hay mesas en el plano de este local.'; av.hidden = false; }
+    else if (local && !local.qr_pedidos) { av.textContent = 'Ojo: ahora mismo pedir desde la mesa está desactivado (admin → Local). Con el QR sólo ven la carta y su cuenta y llaman al camarero.'; av.hidden = false; }
+    else av.hidden = true;
+    d.showModal();
+  };
+  const nombreLocal = () => ((local && local.nombre) || '').replace(/^Órale Padre\s*/, '');
+  $('#qr-todas').onclick = () => { const l = mesasConQR();
+    if (OP.tieneTermica() && !confirm(`Se van a imprimir ${l.length} tickets, uno por mesa. ¿Seguir?`)) return;
+    const n = OP.imprimirQrMesas(LOCAL, l, nombreLocal()); if (n) aviso(`🖨 QR de ${n} mesas`); };
+  $('#qr-una').onclick = () => { const m = mesasConQR().find(x => x.id === $('#qr-mesa').value); if (!m) return;
+    if (OP.imprimirQrMesas(LOCAL, [m], nombreLocal())) aviso(`🖨 QR de ${m.nombre}`); };
+  $('#qr-pedir').onclick = () => { $('#dlg-qr').close(); OP.imprimirQrPedir(LOCAL); };
   $('#b-impresora').onclick = () => OP.ajustesImpresora({ comandas: true, local: () => LOCAL, alCambiar: () => pintaPorImprimir() });
 
   /* ══ Comandas en papel (una sola tablet, sin pantalla en cocina) ══

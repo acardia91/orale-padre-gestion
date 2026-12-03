@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="tpv.css?v=202612012255">
+<link rel="stylesheet" href="tpv.css?v=202612032141">
 </head>
 <body>
 
@@ -68,7 +68,7 @@
       <button class="b b-ico b-nueva" id="b-barra" type="button" title="Nueva cuenta de barra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l-1.5 17h-9zM6.5 8h11"/></svg><span>Barra</span></button>
       <button class="b b-ico b-nueva" id="b-llevar" type="button" title="Nueva cuenta para llevar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2"/></svg><span>Llevar</span></button>
       <button class="b b-ico b-rapido" id="b-rapido" type="button" title="Pedido rápido: apunta ya y al enviar o cobrar eliges si es para llevar, barra o mesa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Rápido</span></button>
-      <button class="b b-ico b-qr" id="b-qr" type="button" title="Imprime en la ticketera un QR que lleva a la carta para pedir desde el móvil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1M17 6h1M6 17h1M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3M20 17h1"/></svg><span>QR carta</span></button>
+      <button class="b b-ico b-qr" id="b-qr" type="button" title="Imprimir QR: el de cada mesa (pedir y pagar desde la mesa) o el de pedir para recoger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1M17 6h1M6 17h1M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3M20 17h1"/></svg><span>QR</span></button>
       <span class="b-sep" aria-hidden="true"></span>
       <button class="b b-ico" id="b-agotados" type="button" title="Marcar productos agotados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM5.6 5.6l12.8 12.8"/></svg><span>Agotados</span><em class="cnt" id="n-agotados" hidden></em></button>
       <button class="b b-ico" id="b-caja" type="button" title="Caja: arqueo, movimientos y cierre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2zM12 15a3 3 0 100-6 3 3 0 000 6M6 12h.01M18 12h.01"/></svg><span>Caja</span></button>
@@ -147,6 +147,25 @@
     <nav class="ag-cats" id="ag-cats" aria-label="Categorías"></nav>
     <div class="ag-lista" id="ag-lista"></div>
     <button class="b b-ok" value="ok">Hecho</button>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-qr">
+  <form method="dialog">
+    <h2>Imprimir QR</h2>
+    <p class="aviso" id="qr-aviso" hidden></p>
+    <h3 style="margin:10px 0 4px">QR de las mesas</h3>
+    <p class="nota">Cada mesa tiene el suyo: el cliente ve la carta y su cuenta, llama al camarero, pide y paga desde el móvil. Lo que pide entra en la cuenta de esa mesa y va a cocina.</p>
+    <p class="nota" id="qr-como"></p>
+    <div class="botones" style="flex-wrap:wrap;gap:8px;margin:8px 0">
+      <button class="b b-ok" type="button" id="qr-todas">Todas las mesas</button>
+      <select id="qr-mesa" aria-label="Mesa"></select>
+      <button class="b" type="button" id="qr-una">Sólo esta mesa</button>
+    </div>
+    <h3 style="margin:14px 0 4px">QR para pedir y recoger</h3>
+    <p class="nota">Lleva a la carta para pedir para llevar (barra, ventana, flyers).</p>
+    <div class="botones" style="margin:8px 0"><button class="b" type="button" id="qr-pedir">Imprimir QR para recoger</button></div>
+    <div class="dlg-pie"><button class="b" value="cancel">Cerrar</button></div>
   </form>
 </dialog>
 
@@ -419,13 +438,13 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612012255"></script>
-<script src="/pedir/acceso.js?v=202612012255"></script>
+<script src="/pedir/api.js?v=202612032141"></script>
+<script src="/pedir/acceso.js?v=202612032141"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612012255"></script>
-<script src="/pedir/plano.js?v=202612012255"></script>
-<script src="/pedir/ayuda.js?v=202612012255"></script>
-<script src="tpv.js?v=202612012255"></script>
-<script src="/pedir/rapido.js?v=202612012255"></script>
+<script src="/pedir/ticket.js?v=202612032141"></script>
+<script src="/pedir/plano.js?v=202612032141"></script>
+<script src="/pedir/ayuda.js?v=202612032141"></script>
+<script src="tpv.js?v=202612032141"></script>
+<script src="/pedir/rapido.js?v=202612032141"></script>
 </body>
 </html>
