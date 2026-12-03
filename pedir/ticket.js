@@ -506,9 +506,40 @@
       <div class="c g">oralepadre.com/pedir</div><div class="c peq">Órale Padre · ${esc(local || '')}</div><div class="esp"></div>`);
   }
 
+  // QR de MESA: cada mesa tiene su código (mesas.qr_token); el cliente ve la carta y su cuenta, llama al camarero,
+  // pide (si el local tiene qr_pedidos) y paga. Con térmica: un ticket por mesa. Sin térmica: hojas A6 en el navegador.
+  const urlMesa = (local, m) => `https://www.oralepadre.com/mesa/?l=${encodeURIComponent(local)}&m=${encodeURIComponent(m.id)}&k=${encodeURIComponent(m.qr_token || '')}`;
+  function qrMesas(local, lista, nombreLocal) {
+    lista = (lista || []).filter(m => m && m.qr_token);
+    if (!lista.length) return 0;
+    if (modo() === 'epson' || (modo() === 'rawbt' && esAndroid)) {
+      lista.forEach(m => {
+        let svg = '';
+        if (window.qrcode) { try { const q = window.qrcode(0, 'M'); q.addData(urlMesa(local, m)); q.make(); svg = q.createSvgTag({ cellSize: 5, margin: 0 }); } catch (e) {} }
+        imprimir(`<div class="esp"></div><div class="c k">${esc(m.nombre)}</div><div class="esp"></div>
+          <div class="c">Escanea para ver la carta,</div><div class="c">pedir y pagar desde el móvil</div><div class="esp"></div>
+          <div class="c" data-qr="${esc(urlMesa(local, m))}" data-qrt="7">${svg}</div><div class="esp"></div>
+          <div class="c peq">También puedes llamar al camarero</div><div class="c peq">Órale Padre ${esc(nombreLocal || local)}</div><div class="esp"></div>`);
+      });
+      return lista.length;
+    }
+    if (!window.qrcode) { alert('No se ha cargado el generador de QR. Recarga la página.'); return 0; }
+    const w = window.open('', '_blank'); if (!w) { alert('Permite las ventanas emergentes para imprimir los QR.'); return 0; }
+    const hojas = lista.map(m => { const q = window.qrcode(0, 'M'); q.addData(urlMesa(local, m)); q.make();
+      return `<section><h1>${esc(m.nombre)}</h1><p>Escanea para ver la carta, pedir y pagar</p><div class="qr">${q.createSvgTag({ cellSize: 8, margin: 0, scalable: true })}</div>
+        <small>Órale Padre ${esc(nombreLocal || local)} · también puedes llamar al camarero desde aquí</small></section>`; }).join('');
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>QR de las mesas</title>
+      <style>body{font-family:Archivo,Arial,sans-serif;text-align:center;margin:0;color:#241a1c}section{padding:28px 20px;page-break-after:always;break-after:page}
+      h1{font-size:52px;margin:0 0 6px;color:#7C2430}p{font-size:20px;margin:0 0 20px}.qr svg{width:290px;height:290px}small{display:block;margin-top:16px;font-size:14px;color:#6b5b5e}
+      @page{size:A6;margin:7mm}</style></head><body>${hojas}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+    w.document.close();
+    return lista.length;
+  }
+  const tieneTermica = () => modo() === 'epson' || (modo() === 'rawbt' && esAndroid);
+
   // Comandas en papel al enviar a cocina: si este equipo tiene una térmica (Epson por red o RawBT) y nadie ha
   // elegido otra cosa, se imprime una comanda con todo. Con pantalla de Comandas en cocina, elegir "No imprimir".
   const prefComanda = () => { const def = modo() === 'epson' || modo() === 'rawbt' ? 'separada' : 'no';   // por defecto: un ticket para cocina y otro para barra
     try { return localStorage.getItem('op-imprimir-comanda') || def; } catch (e) { return def; } };
-  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, _escpos: escpos });
+  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, imprimirQrMesas: qrMesas, tieneTermica, _escpos: escpos });
 })();
