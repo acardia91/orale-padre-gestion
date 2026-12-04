@@ -1,7 +1,7 @@
 /* ÓRALE PADRE · TPV de sala */
 (function () {
   'use strict';
-  const { api, DEMO, indexar, precioLinea, mensajeError, euros, partesMadrid, calculaTicket } = window.OP;
+  const { api, DEMO, indexar, precioLinea, mensajeError, euros, partesMadrid, calculaTicket, delDia } = window.OP;
 
   // Al salir: si estaba en modo prueba (?demo), se quita de la dirección; si no, volvería a entrar en la demo.
   function fueraDeSesion() { if (DEMO) location.replace(location.pathname); else location.reload(); }
@@ -410,7 +410,7 @@
     const EST = { nuevo: 'Nuevo', preparando: 'Preparando', listo: 'Listo' };
     $('#recoger').innerHTML = web.map(p => `<button class="mesa web ${p.estado}" type="button" data-web="${p.id}">
       <span class="est">${EST[p.estado]}</span>
-      <strong>#${p.numero} · ${esc(p.cliente_nombre)}</strong>
+      <strong>#${p.numero} · ${esc(p.cliente_nombre)}${delDia(p) ? `<em style="color:var(--mal)">${delDia(p)}</em>` : ''}</strong>
       <small>Recoge a las ${new Date(p.recogida).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })}</small>
       <span class="imp">${euros(p.total)}</span>
       <span class="pg ${p.pagado ? 'ok' : ''}">${p.pagado ? 'Pagado online' : 'Cobrar al recoger'}</span></button>`).join('');
@@ -622,7 +622,7 @@
   $('#recoger').addEventListener('click', e => {
     const b = e.target.closest('[data-web]'); if (!b) return;
     pWeb = web.find(p => p.id === b.dataset.web); if (!pWeb) return;
-    $('#rc-titulo').textContent = `Pedido web #${pWeb.numero}`;
+    $('#rc-titulo').textContent = `Pedido web #${pWeb.numero}${delDia(pWeb)}`;
     $('#rc-cliente').innerHTML = `<b>${esc(pWeb.cliente_nombre)}</b> · <a href="tel:${esc(pWeb.cliente_tel || '')}">${esc(pWeb.cliente_tel || '')}</a>${pWeb.notas ? `<br><small>📝 ${esc(pWeb.notas)}</small>` : ''}`;
     $('#rc-lineas').innerHTML = pWeb.lineas.map(l => `<li><span><b>${l.cantidad}×</b> ${esc(l.nombre)}${(l.opciones || []).map(o => `<small>+ ${esc(o.nombre)}</small>`).join('')}${l.nota ? `<small>“${esc(l.nota)}”</small>` : ''}</span><span>${euros(l.unitario * l.cantidad)}</span></li>`).join('');
     $('#rc-total').textContent = euros(pWeb.total);
