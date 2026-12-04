@@ -290,7 +290,7 @@
         <div class="ped-num">${p.numero}</div>
         <div class="ped-quien">${p.canal === 'sala'
           ? `<strong>🍽 ${esc(p.mesa)}</strong><span class="canal">Sala</span>`
-          : `<strong>${esc(p.cliente_nombre)}</strong>${p.cliente_tel ? `<a href="tel:${esc(p.cliente_tel)}">${esc(p.cliente_tel)}</a>` : ''} · Web, para recoger`}</div>
+          : `<strong>${esc(p.cliente_nombre)}${OP.delDia(p) ? `<em style="color:#b3261e">${OP.delDia(p)}</em>` : ''}</strong>${p.cliente_tel ? `<a href="tel:${esc(p.cliente_tel)}">${esc(p.cliente_tel)}</a>` : ''} · Web, para recoger`}</div>
         <div class="ped-hora"><b>${hhmm(rec)}</b>${cuando}</div>
       </div>
       <ul class="ped-lineas">${lineas.map(l => `<li class="${!vista && puesto(l) === 'barra' ? 'de-barra' : ''}${hechas.has(l._i) ? ' hecha' : ''}" ${p.en_espera ? '' : `data-linea="${l._i}" data-id="${p.id}" role="button" title="Tocar para marcarlo hecho"`}><b>${l.cantidad}×</b><i class="ico">${OP.tipoDe(carta, l.producto, l.nombre).ico}</i>${esc(l.nombre)}
