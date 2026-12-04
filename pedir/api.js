@@ -34,6 +34,9 @@
 
   /* ── Utilidades de horario (hora de Madrid) ───────────────── */
   const TZ = 'Europe/Madrid';
+  const PENDIENTES = ['nuevo', 'preparando', 'listo'];   // pedidos sin terminar (se arrastran de días anteriores)
+  // " · del 03/12" si el pedido es de otro día (los pendientes de días anteriores siguen saliendo).
+  const delDia = p => { const h = partesMadrid(new Date()).fecha; return p && p.dia && p.dia !== h ? ` · del ${p.dia.slice(8, 10)}/${p.dia.slice(5, 7)}` : ''; };
   function partesMadrid(d) {
     const f = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(d);
@@ -307,8 +310,9 @@
     async cambiarPassword() { throw new Error('DEMO: en modo demo no hay contraseñas'); },
     async salir() {},
     async pedidosDelDia(local) {
-      const dia = partesMadrid(new Date()).fecha;
-      return lee(K.pedidos, []).filter(p => p.local === local && p.dia === dia);
+      const dia = partesMadrid(new Date()).fecha, desde = partesMadrid(new Date(Date.now() - 2 * 864e5)).fecha;
+      return lee(K.pedidos, []).filter(p => p.local === local && (p.dia === dia || (p.dia >= desde && p.canal !== 'sala' && PENDIENTES.includes(p.estado))))
+        .sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.numero - b.numero));
     },
     async actualizarPedido(id, cambios) {
       const todos = lee(K.pedidos, []); const p = todos.find(x => x.id === id); Object.assign(p, cambios);
@@ -680,8 +684,12 @@
     },
     async cambiarPassword(nueva) { ok(await cliente().auth.updateUser({ password: nueva })); },
     async pedidosDelDia(local) {
-      const dia = partesMadrid(new Date()).fecha;
-      return ok(await cliente().from('pedidos').select('*').eq('local', local).eq('dia', dia).order('numero'));
+      // Los de hoy + los pedidos web/teléfono de los 2 días anteriores que siguen sin terminar (sin cobrar o sin
+      // entregar): antes desaparecían a medianoche y no había forma de cobrarlos en el TPV ni de verlos en cocina.
+      const dia = partesMadrid(new Date()).fecha, desde = partesMadrid(new Date(Date.now() - 2 * 864e5)).fecha;
+      return ok(await cliente().from('pedidos').select('*').eq('local', local)
+        .or(`dia.eq.${dia},and(dia.gte.${desde},canal.neq.sala,estado.in.(${PENDIENTES.join(',')}))`)
+        .order('dia').order('numero'));
     },
     async actualizarPedido(id, cambios) { ok(await cliente().from('pedidos').update(cambios).eq('id', id)); },
     async actualizarLocal(id, cambios) { ok(await cliente().from('locales').update(cambios).eq('id', id)); },
@@ -952,6 +960,6 @@
   // "Sin cebolla" = quitar · "Extra: …" = añadir · "Sin extras" no dice nada (no se muestra).
   const claseOpcion = n => /^sin extras?$/i.test(String(n || '').trim()) ? 'nada' : /^sin\b|^no\b|^quitar\b/i.test(String(n || '').trim()) ? 'sin' : /^extra|^con extra|^doble|^\+/i.test(String(n || '').trim()) ? 'extra' : 'op';
 
-  window.OP = { api: DEMO ? demo : real, selectorLocal, DEMO, CONFIG, franjas, enHorario, hhmm, partesMadrid,
+  window.OP = { api: DEMO ? demo : real, selectorLocal, DEMO, CONFIG, franjas, enHorario, hhmm, partesMadrid, delDia,
                 indexar, precioLinea, fotoLineas, calculaTicket, descuentoPromo, lineasParteIgual, mensajeError, euros, puestoDe, campana, tipoDe, ordenTipo, claseOpcion, plataformaDe };
 })();
