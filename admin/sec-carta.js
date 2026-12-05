@@ -291,7 +291,9 @@
 
   window.ADMIN = window.ADMIN || {};
   // Carta digital (QR de mesa): www.oralepadre.com/carta/?local=…
-  const urlDigital = () => `https://www.oralepadre.com/carta/?local=${encodeURIComponent(LOCAL)}`;
+  // Tomares tiene la carta de sala nueva (/tomares/carta/) con su hoja de QR ya diseñada (pegatinas 7×7 y cartel A5).
+  const CARTA_NUEVA = { tomares: 'https://www.oralepadre.com/tomares/carta/' };
+  const urlDigital = () => CARTA_NUEVA[LOCAL] || `https://www.oralepadre.com/carta/?local=${encodeURIComponent(LOCAL)}`;
   const urlPedir = () => `https://www.oralepadre.com/pedir/?local=${encodeURIComponent(LOCAL)}`;
   async function qrMesa(url = urlDigital(), titulo = 'LA CARTA', texto = 'Escanea y mira la carta en tu móvil', pie = 'oralepadre.com/carta') {
     if (!window.qrcode) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
@@ -305,7 +307,7 @@
       <small>${pie} · Órale Padre ${nom}</small><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
     w.document.close();
   }
-  $('#c-qr').onclick = () => qrMesa().catch(() => alert('No se ha podido crear el QR. Revisa la conexión.'));
+  $('#c-qr').onclick = () => CARTA_NUEVA[LOCAL] ? window.open(CARTA_NUEVA[LOCAL] + 'qr.html', '_blank', 'noopener') : qrMesa().catch(() => alert('No se ha podido crear el QR. Revisa la conexión.'));
   // QR para PEDIR: lleva a la carta de la web con la que se pide (para recoger), siempre con la carta publicada ahora.
   $('#c-qr-pedir').onclick = () => qrMesa(urlPedir(), 'PIDE AQUÍ', 'Escanea, elige y pide desde tu móvil', 'oralepadre.com/pedir').catch(() => alert('No se ha podido crear el QR. Revisa la conexión.'));
   window.ADMIN.carta = { async init(local) { LOCAL = local; $('#c-ver-digital').href = urlDigital(); await cargar(); }, sucio };
