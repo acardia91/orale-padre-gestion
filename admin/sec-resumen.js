@@ -8,7 +8,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = d => new Date(d).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const iso = d => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 10); };
-  let LOCAL, LOCALES = [], tickets = [], prodImp = [], cuentasR = [], rango = 'mes';
+  let LOCAL, LOCALES = [], tickets = [], prodImp = [], cuentasR = [], delivProd = [], rango = 'mes';
   const PAGO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', stripe: 'Online', invitacion: 'Invitación', mixto: 'Mixto' };
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
   const propio = t => t.origen !== 'lastapp';
@@ -39,6 +39,8 @@
     }));
     tickets = res.flatMap(r => r.ts).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
     prodImp = res.flatMap(r => r.pimp); cuentasR = res.flatMap(r => r.cs);
+    // Productos de Uber y Glovo (pedido a pedido) del mismo periodo, sólo para «Lo más vendido».
+    try { const dv = await api.deliveryEntre(iso(desde), iso(ult)); delivProd = dv.filter(r => ids.includes(r.local)).flatMap(r => ((r.detalle && r.detalle.productos) || []).map(x => ({ ...x, plataforma: r.plataforma }))); } catch (e) { delivProd = []; }
     pintaKpis(); pintaLocales(); pintaHoras(); pintaTop(); pintaFacturas(); pintaAnul(res.flatMap(r => r.ps), res.flatMap(r => r.cs));
   }
 
@@ -97,10 +99,11 @@
     const suma = (nombre, u, imp) => { const k = norm(nombre); const x = m.get(k) || { nombre, u: 0, imp: 0 }; x.u += u; x.imp += imp; m.set(k, x); };
     tickets.forEach(t => t.lineas.forEach(l => suma(l.nombre, l.cantidad, l.unitario * l.cantidad)));
     prodImp.forEach(p => suma(p.producto, p.unidades, p.importe));
+    delivProd.forEach(p => { const nom = String(p.nombre || p.producto || '').split('·')[0].trim(); if (nom) suma(nom, +(p.uds || 0), Math.round((+p.ventas_eur || 0) * 100)); });
     const top = [...m.values()].sort((a, b) => b.imp - a.imp).slice(0, 12);
     $('#r-top').innerHTML = top.length ? `<thead><tr><th>Producto</th><th class="num">Uds.</th><th class="num">Importe</th></tr></thead><tbody>` +
       top.map(x => `<tr><td>${esc(x.nombre)}</td><td class="num">${x.u}</td><td class="num">${euros(x.imp)}</td></tr>`).join('') + '</tbody>' +
-      (prodImp.length ? `<tfoot><tr><td colspan="3" class="nota">Incluye productos de Last App del periodo importado (${[...new Set(prodImp.map(p => p.desde + ' → ' + p.hasta))].join(', ')}).</td></tr></tfoot>` : '')
+      ((prodImp.length || delivProd.length) ? `<tfoot><tr><td colspan="3" class="nota">Incluye ${[prodImp.length ? `productos de Last App (${[...new Set(prodImp.map(p => p.desde + ' → ' + p.hasta))].join(', ')})` : '', delivProd.length ? 'pedidos de Uber Eats y Glovo' : ''].filter(Boolean).join(' y ')}.</td></tr></tfoot>` : '')
       : '<tbody><tr><td class="nota">Sin ventas en este periodo.</td></tr></tbody>';
   }
 

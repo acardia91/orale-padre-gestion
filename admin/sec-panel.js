@@ -12,6 +12,9 @@
   const eurK = c => Math.abs(c) >= 1000000 ? (c / 100000).toFixed(1).replace('.', ',') + ' k€' : euros(c);
   const DELIV_LOCALES = { 'san-luis': 'San Luis', remedios: 'Los Remedios', 'sevilla-este': 'Sevilla Este', tomares: 'Tomares' };
   let LOCAL, LOCALES = [], rango = 'hoy', PCT_SIN = 30;
+  // Nombre «limpio» para emparejar productos de Uber/Glovo con la carta: sin tildes, sin «Burro», sin lo que va tras «·» o entre paréntesis.
+  const clavePr = t => String(t || '').split('·')[0].replace(/\(.*?\)/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(burro|burrito) /, '');
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || DELIV_LOCALES[id] || id).replace(/^Órale Padre\s*/, '');
 
   function calcRango(r) {
@@ -37,9 +40,9 @@
     try {
       [datos, delivery, resumenes] = await Promise.all([
         Promise.all(ids.map(async id => {
-          const [ts, costes, imp] = await Promise.all([api.ticketsEntre(id, di, hi), api.costes(id).catch(() => ({})),
-            api.ventasImportadasEntre ? api.ventasImportadasEntre(id, di, hi).catch(() => []) : []]);
-          return { id, ts, costes, imp: imp.filter(v => v.estado === 'pagada') };
+          const [ts, costes, imp, carta] = await Promise.all([api.ticketsEntre(id, di, hi), api.costes(id).catch(() => ({})),
+            api.ventasImportadasEntre ? api.ventasImportadasEntre(id, di, hi).catch(() => []) : [], api.carta(id).catch(() => ({}))]);
+          return { id, ts, costes, carta, imp: imp.filter(v => v.estado === 'pagada') };
         })),
         api.deliveryEntre(iso(d), iso(ult)).catch(() => []),
         // El agente vuelca el día anterior: se enseña siempre su último resumen (hasta 10 días atrás).
@@ -72,24 +75,39 @@
           const c = costes[l.producto]; const g = c ? c.coste * l.cantidad : Math.round(l.unitario * l.cantidad / 1.1 * PCT_SIN / 100);
           if (!c) { todoConCoste = false; sinCoste += l.unitario * l.cantidad; estimado += g; }
           costeTicket += g;
-          const p = prods.get(l.nombre) || { nombre: l.nombre, uds: 0, ventas: 0, gasto: 0, conCoste: !!c };
-          p.uds += l.cantidad; p.ventas += l.unitario * l.cantidad; p.gasto += g; p.conCoste = p.conCoste || !!c; prods.set(l.nombre, p);
+          const kp = clavePr(l.nombre); const p = prods.get(kp) || { nombre: l.nombre, uds: 0, ventas: 0, gasto: 0, conCoste: !!c, canales: new Set() };
+          p.uds += l.cantidad; p.ventas += l.unitario * l.cantidad; p.gasto += g; p.conCoste = p.conCoste || !!c; p.canales.add(t.cuenta_id ? 'sala' : 'web'); prods.set(kp, p);
         });
         gasto += costeTicket; L.gasto += costeTicket; if (todoConCoste) baseConCoste += b;
       });
       importadas.forEach(v => { imp += v.total; L.imp += v.total; L.ventas += v.total; ventas += v.total; tickets++; L.tickets++; sala += v.total; L.sala += v.total;
         const k = clave(v.fecha); const o = (unDia ? porHora : porDia); o[k] = o[k] || { propio: 0, delivery: 0 }; o[k].propio += v.total; });
     });
-    let dVentas = 0, dNeto = 0, dPedidos = 0; const dPlat = { uber: { ventas: 0, pedidos: 0 }, glovo: { ventas: 0, pedidos: 0 } };
+    let dVentas = 0, dNeto = 0, dPedidos = 0, dBase = 0, dGasto = 0;
+    // Coste por nombre de cada local (para casar los productos de Uber y Glovo con la carta).
+    const costesNom = {}; datos.forEach(({ id, costes, carta }) => { const m = costesNom[id] = new Map(); ((carta || {}).productos || []).forEach(p => { const c = costes[p.id]; if (c && c.coste != null && !m.has(clavePr(p.nombre))) m.set(clavePr(p.nombre), c.coste); }); });
+    const costeDel = (local, nom) => { const m = costesNom[local] || [...Object.values(costesNom)][0]; if (!m) return null; const k = clavePr(nom); if (m.has(k)) return m.get(k);
+      for (const [n, c] of m) if (n.length > 5 && (k.startsWith(n + ' ') || n.startsWith(k + ' '))) return c; return null; }; const dPlat = { uber: { ventas: 0, pedidos: 0 }, glovo: { ventas: 0, pedidos: 0 } };
     delivery.forEach(r => {
       dVentas += r.ventas; dNeto += r.neto ?? 0; dPedidos += r.pedidos;
       dPlat[r.plataforma].ventas += r.ventas; dPlat[r.plataforma].pedidos += r.pedidos;
       const L = porLocal[r.local] = porLocal[r.local] || { ventas: 0, base: 0, gasto: 0, tickets: 0, delivery: 0, deliveryPedidos: 0, imp: 0, sala: 0, web: 0, uber: 0, glovo: 0, uberPed: 0, glovoPed: 0 };
       L.delivery += r.ventas; L.deliveryPedidos += r.pedidos; L[r.plataforma] += r.ventas; L[r.plataforma + 'Ped'] += r.pedidos;
       if (!unDia) { porDia[r.fecha] = porDia[r.fecha] || { propio: 0, delivery: 0 }; porDia[r.fecha].delivery += r.ventas; }
+      // Gasto en producto del delivery: productos del día (pedido a pedido) × escandallo; lo que no casa, al % de ajustes.
+      const bD = Math.round(r.ventas / 1.1); let cubierto = 0, gD = 0;
+      const items = (r.detalle && Array.isArray(r.detalle.productos)) ? r.detalle.productos : [];
+      items.forEach(x => { const nom = x.nombre || x.producto; const u = +(x.uds || x.unidades || 0); const v = Math.round((+x.ventas_eur || 0) * 100); if (!nom || !u || !v) return;
+        const c = costeDel(r.local, nom); const g = c != null ? c * u : Math.round(v / 1.1 * PCT_SIN / 100);
+        if (c == null) { sinCoste += v; estimado += g; }
+        cubierto += v; gD += g;
+        const key = clavePr(nom); const p = prods.get(key) || { nombre: nom.split('·')[0].trim(), uds: 0, ventas: 0, gasto: 0, conCoste: c != null, canales: new Set() };
+        p.uds += u; p.ventas += v; p.gasto += g; p.conCoste = p.conCoste || c != null; (p.canales = p.canales || new Set()).add(r.plataforma); prods.set(key, p); });
+      const resto = Math.max(0, r.ventas - cubierto); if (resto) { const g = Math.round(resto / 1.1 * PCT_SIN / 100); gD += g; estimado += g; sinCoste += resto; }
+      gasto += gD; base += bD; L.gasto += gD; L.base += bD; dBase += bD; dGasto += gD;
     });
     const total = ventas + dVentas;
-    const fc = pct(gasto, base);   // % sobre ventas sin IVA de sala y web
+    const fc = pct(gasto, base);   // % sobre ventas sin IVA de sala, web y delivery (Last App sin detalle no entra)
     const margen = base - gasto;
     const cobertura = base ? Math.round((1 - sinCoste / Math.max(1, ventas - imp)) * 100) : 100;
     const nivel = fc === 0 ? '' : fc < 28 ? 'bien' : fc < 33 ? 'ojo' : 'mal';
@@ -99,7 +117,7 @@
     $('#pn-kpis').innerHTML =
       k('pk-hero', 'Ventas totales', eurK(total), `Local ${euros(ventas)} · Uber ${euros(dPlat.uber.ventas)} · Glovo ${euros(dPlat.glovo.ventas)}`,
         total ? `<div class="pk-barra"><i style="width:${pct(ventas, total)}%"></i><i class="u" style="width:${pct(dPlat.uber.ventas, total)}%"></i><i class="d" style="width:${pct(dPlat.glovo.ventas, total)}%"></i></div>` : '') +
-      k('pk-coste ' + nivel, 'Gasto en producto', euros(gasto), base ? `<em>${String(fc).replace('.', ',')} %</em> de lo vendido sin IVA${estimado ? ` · ${euros(estimado)} estimado al ${PCT_SIN} %` : ''}` : 'Sin ventas en sala ni web',
+      k('pk-coste ' + nivel, 'Gasto en producto', euros(gasto), base ? `<em>${String(fc).replace('.', ',')} %</em> de lo vendido sin IVA${dBase ? ` (delivery ${String(pct(dGasto, dBase)).replace('.', ',')} %)` : ''}${estimado ? ` · ${euros(estimado)} estimado al ${PCT_SIN} %` : ''}` : 'Sin ventas con detalle de productos',
         base ? `<div class="pk-medidor"><i style="width:${Math.min(100, fc * 2)}%"></i><u style="left:60%" title="30 %"></u></div>` : '') +
       k('', 'Margen bruto', euros(margen), base ? `${String(pct(margen, base)).replace('.', ',')} % sobre ventas sin IVA` : '') +
       k('', 'Tickets', tickets, tickets ? `Ticket medio ${euros(Math.round(ventas / tickets))}` : '') +
@@ -159,7 +177,7 @@
     const maxP = Math.max(1, ...top.map(p => p.ventas));
     $('#pn-top').innerHTML = top.length ? `<thead><tr><th>Producto</th><th class="num">Uds.</th><th class="num">Ventas</th><th class="num">Coste</th><th class="num">Margen</th><th style="width:28%"></th></tr></thead><tbody>` +
       top.map(p => { const m = p.ventas - p.gasto; const mp = pct(m, p.ventas);
-        return `<tr><td><b>${esc(p.nombre)}</b>${p.conCoste ? '' : ' <span class="tag gris">sin escandallo</span>'}</td><td class="num">${p.uds}</td><td class="num">${euros(p.ventas)}</td>
+        return `<tr><td><b>${esc(p.nombre)}</b>${[...(p.canales || [])].map(c => ` <span class="tag ${c === 'uber' ? 'verde' : c === 'glovo' ? '' : 'gris'}">${({ sala: 'Sala', web: 'Web', uber: 'Uber', glovo: 'Glovo' })[c] || c}</span>`).join('')}${p.conCoste ? '' : ' <span class="tag gris">sin escandallo</span>'}</td><td class="num">${p.uds}</td><td class="num">${euros(p.ventas)}</td>
           <td class="num">${p.conCoste ? '' : '≈ '}${euros(p.gasto)}</td><td class="num">${p.conCoste ? `<span class="tag ${mp >= 70 ? 'verde' : mp >= 62 ? '' : 'rojo'}">${String(mp).replace('.', ',')} %</span>` : `<span class="tag gris">≈ ${String(mp).replace('.', ',')} %</span>`}</td>
           <td><div class="mini-barra"><i style="width:${p.ventas * 100 / maxP}%"></i></div></td></tr>`; }).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Todavía no hay productos vendidos en este periodo.</td></tr></tbody>';
