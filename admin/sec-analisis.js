@@ -85,8 +85,9 @@
   }
 
   const etq = k => vista === 'meses' ? `${MESES[+k.slice(5, 7) - 1]} ${k.slice(2, 4)}` : String(+k.slice(8, 10));
-  const etqLarga = k => vista === 'meses' ? new Date(k + '-15').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
-    : new Date(k + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const may = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const etqLarga = k => may(k.length === 7 ? new Date(k + '-15').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })
+    : new Date(k + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
   const escala = max => { if (max <= 0) return 100; const p = Math.pow(10, Math.floor(Math.log10(max))); const n = max / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; };
 
   function pinta() {
@@ -118,7 +119,7 @@
         return `<button type="button" class="an-col${c.k === hoyK ? ' hoy' : ''}" data-ank="${c.k}" aria-label="${esc(etqLarga(c.k))}: ${c.ventas ? p1(f) + ' %' : 'sin ventas'}">
         <span class="an-pila" style="height:${pc(f, maxF)}%">${f > 0 ? `<i class="an-est" style="flex:${Math.max(0, f - r)}"></i><i class="an-real" style="flex:${r}"></i>` : ''}</span>
         <em>${i % cada === 0 ? etq(c.k) : ''}</em></button>`; }).join('')}</div></div>`;
-    $('#an-titulo-v').textContent = vista === 'meses' ? 'Ventas sin IVA por mes y canal' : `Ventas sin IVA por día · ${etqLarga(mes + '-15').replace(/^\w/, x => x.toUpperCase())}`;
+    $('#an-titulo-v').textContent = vista === 'meses' ? 'Ventas sin IVA por mes y canal' : `Ventas sin IVA por día · ${etqLarga(mes)}`;
     $('#an-pista').textContent = vista === 'meses' ? 'Toca un mes para ver sus días.' : 'Pasa el dedo o el ratón por un día para ver el detalle.';
 
     // ── Por canal ──

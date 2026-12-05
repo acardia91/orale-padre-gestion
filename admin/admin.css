@@ -644,7 +644,8 @@ textarea{resize:vertical}
 .pn-reco em{margin-left:auto;font-style:normal;font-weight:700;color:var(--burdeos);white-space:nowrap}
 
 /* ── Análisis ── */
-#an-kpis{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+#an-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){#an-kpis{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}
 #an-kpis .pk-hero{grid-column:auto}
 .an-cargando{opacity:.45;pointer-events:none;transition:opacity .15s}
 .an-ojo{border-color:#F0DFB8;background:#FFFBF2}
@@ -670,7 +671,7 @@ textarea{resize:vertical}
 .an-col em{position:absolute;top:100%;margin-top:5px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--humo);white-space:nowrap}
 .an-col.hoy em{color:var(--tinta);font-weight:700}
 .an-tip{position:absolute;z-index:60;background:var(--tinta);color:#fff;border-radius:12px;padding:10px 12px;font-size:12.5px;min-width:190px;box-shadow:var(--sombra-2);pointer-events:none}
-.an-tip strong{display:block;margin-bottom:6px;font-size:13px;text-transform:capitalize}
+.an-tip strong{display:block;margin-bottom:6px;font-size:13px}
 .an-tip div{display:flex;align-items:center;gap:0;justify-content:flex-start;line-height:1.7}
 .an-tip div b{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums}
 .an-tip .an-tip-tot{border-top:1px solid rgba(255,255,255,.2);margin-top:4px;padding-top:4px}
