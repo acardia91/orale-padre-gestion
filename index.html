@@ -13,40 +13,52 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Órale Gestión">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612052309">
 <style>
-  :root{--crema:#F5EEE6;--crema-3:#FBF7F2;--linea:#DDD0C2;--tinta:#241A1C;--humo:#6E5C60;--burdeos:#7C2430}
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--crema);color:var(--tinta);font:16px/1.5 'Archivo',Arial,sans-serif;padding:16px}
-  main{width:min(520px,100%);text-align:center}
-  img{width:150px;height:auto}
-  h1{font:400 34px/1 'Anton','Arial Narrow',Impact,sans-serif;text-transform:uppercase;color:var(--burdeos);margin:12px 0 4px}
-  p{color:var(--humo);margin:0 0 22px}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 18px 96px;color:var(--tinta);font:16px/1.5 var(--texto);
+       background:radial-gradient(1100px 520px at 50% -8%,rgba(124,36,48,.12),transparent 62%),var(--fondo)}
+  main{width:min(560px,100%)}
+  .cab{text-align:center;margin-bottom:28px}
+  .cab img{width:92px;height:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,.08))}
+  .cab h1{font:700 34px/1.1 var(--titular);letter-spacing:-.035em;margin:14px 0 6px}
+  .cab p{color:var(--humo);margin:0;font-size:17px}
   nav{display:grid;gap:12px}
-  a{display:block;text-decoration:none;color:var(--tinta);background:var(--crema-3);border:2px solid var(--linea);border-radius:14px;padding:18px 20px;text-align:left}
-  a:hover,a:focus-visible{border-color:var(--burdeos)}
-  a b{display:block;font:400 24px/1.1 'Anton','Arial Narrow',Impact,sans-serif;text-transform:uppercase;color:var(--burdeos)}
-  a span{color:var(--humo);font-size:14px}
-  a.ultimo{border-color:var(--burdeos);box-shadow:0 0 0 3px rgba(124,36,48,.12)}
-  #instalar{margin-top:22px;background:var(--crema-3);border:2px dashed var(--linea);border-radius:14px;padding:16px 18px;text-align:left}
-  #instalar h2{font:400 20px/1.1 'Anton','Arial Narrow',Impact,sans-serif;text-transform:uppercase;color:var(--burdeos);margin:0 0 6px}
-  #instalar p{margin:0 0 8px;font-size:14px}
-  #instalar ol{margin:0;padding-left:20px;font-size:14px;color:var(--humo)}
-  #b-instalar{font:800 16px 'Archivo',Arial,sans-serif;background:var(--burdeos);color:#fff;border:0;border-radius:12px;padding:12px 18px;cursor:pointer;margin-top:4px}
+  nav a{display:grid;grid-template-columns:48px 1fr 16px;align-items:center;gap:16px;text-decoration:none;color:var(--tinta);background:var(--blanco);
+        border-radius:20px;padding:16px 18px;box-shadow:var(--sombra);transition:transform .18s var(--suave),box-shadow .25s var(--suave)}
+  nav a:hover{box-shadow:var(--sombra-h);transform:translateY(-1px)}
+  nav a:active{transform:scale(.985)}
+  nav a i{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;color:#fff;font-style:normal}
+  nav a i svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  nav a b{display:block;font:600 18px/1.25 var(--titular);letter-spacing:-.02em}
+  nav a span{display:block;color:var(--humo);font-size:14.5px;line-height:1.4;margin-top:2px}
+  nav a .fl{width:16px;height:16px;fill:none;stroke:#C7C7CC;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .i-tpv{background:linear-gradient(160deg,#94303D,#641C27)}
+  .i-movil{background:linear-gradient(160deg,#3B7BBF,#2B5C8A)}
+  .i-com{background:linear-gradient(160deg,#3FA34D,#2E7D32)}
+  .i-adm{background:linear-gradient(160deg,#48484A,#1D1D1F)}
+  nav a.ultimo{box-shadow:0 0 0 2px var(--burdeos),var(--sombra-h)}
+  nav a.ultimo b::after{content:'Último usado';margin-left:8px;font:600 11px/1 var(--texto);letter-spacing:.02em;color:var(--burdeos);background:var(--burdeos-cl);padding:3px 7px;border-radius:99px;vertical-align:3px}
+  #instalar{margin-top:20px;background:rgba(255,255,255,.6);border:1px dashed var(--borde-2);border-radius:20px;padding:18px 20px}
+  #instalar h2{font:600 17px/1.2 var(--titular);margin:0 0 4px}
+  #instalar p{margin:0 0 8px;font-size:14.5px;color:var(--humo)}
+  #instalar ol{margin:0;padding-left:20px;font-size:14.5px;color:var(--tinta-2)}
+  #b-instalar{font:600 15px var(--texto);background:var(--burdeos);color:#fff;border:0;border-radius:99px;padding:11px 20px;cursor:pointer;margin-top:4px}
+  footer{margin-top:22px;text-align:center;font-size:13px;color:#8E8E93}
 </style>
 </head>
-<body>
+<body data-guia="portal">
 <main>
-  <img src="/img/logo-tinta.png" alt="Órale Padre" width="150" height="150">
-  <h1>Gestión</h1>
-  <p>Herramientas internas del equipo. Entra con tu usuario.</p>
+  <div class="cab">
+    <img src="/img/logo-tinta.png" alt="Órale Padre" width="92" height="92">
+    <h1>Gestión</h1>
+    <p>Herramientas del equipo. ¿Qué vas a usar?</p>
+  </div>
   <nav>
-    <a href="/tpv/"><b>TPV</b><span>Mesas, comandas a cocina y cobro</span></a>
-    <a href="/tpv/?movil"><b>TPV móvil</b><span>Camareros: anota las comandas de cada mesa desde tu móvil. Se entra con la cuenta del local y después con tu PIN.</span></a>
-    <a href="/comandas/"><b>Comandas</b><span>Pantalla de cocina: pedidos de sala y web</span></a>
-    <a href="/admin/"><b>Admin</b><span>Ventas, carta, plano, promociones, horario y usuarios (encargados)</span></a>
+    <a href="/tpv/"><i class="i-tpv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg></i><div><b>TPV</b><span>Mesas, comandas a cocina y cobro</span></div><svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    <a href="/tpv/?movil"><i class="i-movil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v20H7zM11 18h2"/></svg></i><div><b>TPV móvil</b><span>Camareros: anota las comandas de cada mesa desde tu móvil. Se entra con tu usuario (tu nombre) y tu PIN.</span></div><svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    <a href="/comandas/"><i class="i-com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13.9A4 4 0 017 6a5 5 0 0110 0 4 4 0 011 7.9V20H6zM6 17h12"/></svg></i><div><b>Comandas</b><span>Pantalla de cocina: pedidos de sala y web</span></div><svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    <a href="/admin/"><i class="i-adm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/></svg></i><div><b>Admin</b><span>Ventas, carta, plano, promociones, horario y usuarios (encargados)</span></div><svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
   </nav>
   <section id="instalar" hidden>
     <h2>Instala la app en este aparato</h2>
@@ -62,6 +74,7 @@
       <li>Abre <b>Órale Gestión</b> desde el icono y elige TPV o Comandas.</li>
     </ol>
   </section>
+  <footer>¿Dudas? Pulsa <b>Ayuda</b> abajo a la derecha.</footer>
 </main>
 <script>
 (function () {
@@ -82,5 +95,6 @@
   window.addEventListener('appinstalled', function () { sec.innerHTML = '<h2>¡Instalada!</h2><p>Ábrela desde el icono <b>Órale Gestión</b>.</p>'; });
 })();
 </script>
+<script src="/pedir/guia.js?v=202612052309"></script>
 </body>
 </html>
