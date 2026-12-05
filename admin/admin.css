@@ -678,3 +678,9 @@ textarea{resize:vertical}
 .an-tip .an-tip-nota{color:rgba(255,255,255,.7);font-size:11.5px}
 #an-canales td:first-child{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.an-pila{transition:none}}
+
+/* Delivery · pedidos uno a uno */
+.dl-pedrow>td{background:var(--fondo-2,#f7f4f1);padding:10px 12px}
+.dl-peds .tabla{font-size:.86rem}
+.dl-peds .tabla td{vertical-align:top}
+.dl-ped-mal td{background:#fdecec}

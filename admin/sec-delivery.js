@@ -92,12 +92,20 @@
       : '<tbody><tr><td class="nota">Todavía no hay datos de delivery en este periodo. Los vuelca el agente cada día, o puedes hacerlo con "Volcar datos".</td></tr></tbody>';
 
     // Días
-    $('#dl-dias').innerHTML = fs.length ? `<thead><tr><th>Día</th><th>Local</th><th>Plataforma</th><th class="num">Pedidos</th><th class="num">Ventas</th><th class="num">Neto</th><th class="num">Valoración</th><th class="num">Prep.</th><th class="num">Cerrado</th></tr></thead><tbody>` +
+    $('#dl-dias').innerHTML = fs.length ? `<thead><tr><th>Día</th><th>Local</th><th>Plataforma</th><th class="num">Pedidos</th><th class="num">Ventas</th><th class="num">Neto</th><th class="num">Valoración</th><th class="num">Prep.</th><th class="num">Cerrado</th><th></th></tr></thead><tbody>` +
       fs.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || a.local.localeCompare(b.local)).map(r => `<tr><td>${dia(r.fecha)}</td><td>${LOCS[r.local] || esc(r.local)}</td>
         <td><span class="plat" style="--c:${PLAT[r.plataforma][1]}">${PLAT[r.plataforma][0]}</span></td><td class="num">${r.pedidos}</td><td class="num">${euros(r.ventas)}</td>
         <td class="num">${r.neto != null ? euros(r.neto) : '—'}</td><td class="num">${val(r)}</td><td class="num">${r.tiempo_prep != null ? r.tiempo_prep + ' min' : '—'}</td>
-        <td class="num">${r.minutos_cerrado ? `<span class="tag rojo">${r.minutos_cerrado} min</span>` : '—'}</td></tr>`).join('') + '</tbody>'
+        <td class="num">${r.minutos_cerrado ? `<span class="tag rojo">${r.minutos_cerrado} min</span>` : '—'}</td>
+        <td>${pedidosDe(r).length ? `<button class="b b-mini" data-dlped="${esc(r.fecha + '|' + r.local + '|' + r.plataforma)}">Ver ${pedidosDe(r).length} pedidos</button>` : ''}</td></tr>`).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Sin días cargados.</td></tr></tbody>';
+
+    $('#dl-dias').querySelectorAll('[data-dlped]').forEach(bt => bt.onclick = () => {
+      const tr = bt.closest('tr'), sig = tr.nextElementSibling;
+      if (sig && sig.classList.contains('dl-pedrow')) { sig.remove(); bt.classList.remove('b-ok'); return; }
+      const [f, l, p] = bt.dataset.dlped.split('|'); const r = fs.find(x => x.fecha === f && x.local === l && x.plataforma === p); if (!r) return;
+      const n = document.createElement('tr'); n.className = 'dl-pedrow'; n.innerHTML = `<td colspan="10">${tablaPedidos(r)}</td>`; tr.after(n); bt.classList.add('b-ok');
+    });
 
     // Resúmenes del agente
     const rs = resumenes.filter(r => !filtroLocal || r.local === filtroLocal || r.local === 'general');
@@ -108,6 +116,20 @@
   /* ══ Rentabilidad real ══
      Ventas sin IVA (comida 10 %) − comisión − anuncios/promos − coste de producto − envases.
      Coste de producto: lo que trae el agente por producto × escandallo; lo que no se puede cuadrar, con el % de ajustes. */
+  /* Pedidos uno a uno (detalle.pedidos): {id, hora, sub, neto, items:[{nombre, uds, eur}], estado, entrega, nuevo, promo, tasa} */
+  const pedidosDe = r => (r.detalle && Array.isArray(r.detalle.pedidos)) ? r.detalle.pedidos : [];
+  function tablaPedidos(r) {
+    const ps = pedidosDe(r).slice().sort((a, b) => String(a.hora).localeCompare(String(b.hora)));
+    const e2 = v => v == null ? '—' : euros(Math.round(v * 100));
+    const nuevos = ps.filter(p => p.nuevo).length, malos = ps.filter(p => p.estado && p.estado !== 'completado');
+    const art = ps.reduce((a, p) => a + (p.items || []).reduce((s, i) => s + (+i.uds || 0), 0), 0);
+    return `<div class="dl-peds"><p class="nota">${ps.length} pedidos · ${art} artículos · ${ps.length ? p1(art / ps.length) : '0'} artículos por pedido${nuevos ? ` · ${nuevos} de clientes nuevos` : ''}${malos.length ? ` · <span class="tag rojo">${malos.length} no completados</span>` : ''}</p>
+      <table class="tabla"><thead><tr><th>Hora</th><th>Pedido</th><th>Qué se pidió</th><th class="num">Subtotal</th><th class="num">Promos</th><th class="num">Neto</th></tr></thead><tbody>` +
+      ps.map(p => `<tr${p.estado && p.estado !== 'completado' ? ' class="dl-ped-mal"' : ''}><td>${esc(p.hora || '')}</td><td><small>${esc(String(p.id).slice(-6))}</small>${p.nuevo ? ' <span class="tag">nuevo</span>' : ''}${p.entrega === 'recogida' ? ' <span class="tag gris">recogida</span>' : ''}${p.estado && p.estado !== 'completado' ? ` <span class="tag rojo">${esc(p.estado)}</span>` : ''}</td>
+        <td>${(p.items || []).map(i => `${+i.uds > 1 ? `<b>${i.uds}×</b> ` : ''}${esc(i.nombre)}`).join(' · ')}</td>
+        <td class="num">${e2(p.sub)}</td><td class="num">${p.promo ? e2(-Math.abs(p.promo)) : '—'}</td><td class="num">${e2(p.neto)}</td></tr>`).join('') + '</tbody></table></div>';
+  }
+  const p1 = n => String(Math.round(n * 10) / 10).replace('.', ',');
   const itemsDe = r => { const t = r.detalle && (r.detalle.productos || r.detalle.top); return Array.isArray(t) ? t.filter(x => x && typeof x === 'object') : []; };
   const udsDe = x => +(x.uds || x.unidades || x.cantidad || 0);
   const ventasDe = x => { const v = x.ventas_eur ?? x.importe_eur ?? x.ventas; return v == null ? null : Math.round(+v * 100); };
