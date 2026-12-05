@@ -549,3 +549,24 @@ textarea{resize:vertical}
 .rv-prox-fila small{color:var(--humo);min-width:70px}
 .rv-prox-fila i{font-style:normal}
 @media (max-width:600px){.rv-prox-fila small{display:none}}
+
+/* ── Panel: ventas por canal (local, Uber, Glovo y total) ── */
+.pk-barra i.u{background:#06C167}
+.pl-barra i.u{background:#06C167}
+.pcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px}
+.pc{background:var(--blanco);border:1px solid var(--borde);border-radius:16px;padding:14px 16px;box-shadow:var(--sombra)}
+.pc small{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--humo)}
+.pc small i{width:9px;height:9px;border-radius:99px;background:var(--burdeos)}
+.pc-uber small i{background:#06C167}.pc-glovo small i{background:#FFC244}
+.pc b{display:block;font-size:24px;font-weight:700;margin-top:4px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pc span{display:block;font-size:12.5px;color:var(--humo);margin-top:3px}
+.pc em{display:inline-block;margin-top:8px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--tinta-2);background:var(--fondo);border-radius:99px;padding:2px 8px}
+.pc-total{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.pc-total small,.pc-total span{color:rgba(255,255,255,.75)}
+.pl-canales{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 10px}
+.pl-canales span{display:flex;flex-direction:column;font-size:12px;color:var(--humo);background:var(--fondo);border-radius:10px;padding:8px 10px;position:relative;padding-left:22px}
+.pl-canales span i{position:absolute;left:10px;top:13px;width:7px;height:7px;border-radius:99px;background:var(--burdeos)}
+.pl-canales i.c-uber{background:#06C167}.pl-canales i.c-glovo{background:#FFC244}
+.pl-canales b{color:var(--tinta);font-size:14px}
+.pl-canales small{font-size:11px;color:var(--humo)}
+@media (max-width:600px){.pl-canales{grid-template-columns:1fr}}
