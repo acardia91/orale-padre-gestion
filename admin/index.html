@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="admin.css?v=202612052358">
-<link rel="stylesheet" href="/pedir/estilo.css?v=202612052358">
+<link rel="stylesheet" href="admin.css?v=202612060013">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612060013">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
       <p class="lat-grupo">Negocio</p>
       <a href="#panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/></svg><span>Panel</span></a>
       <a href="#recomendaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg><span>Recomendaciones</span></a>
+      <a href="#analisis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M9 20V4M14 20v-6M19 20V8M2 20h20"/></svg><span>Análisis y costes</span></a>
       <a href="#resumen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Ventas y facturas</span></a>
       <a href="#pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg><span>Pedidos</span><em class="cuenta-nuevos" id="a-nuevos" hidden></em></a>
       <a href="#informes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"/></svg><span>Informes</span></a>
@@ -368,6 +369,40 @@
       <p class="nota">El orden de aquí es el orden en la web y en el TPV. Las promos de días concretos solo se ven esos días.</p>
       <div class="filtros"><button class="b b-ok b-mini" type="button" id="k-nueva">+ Nueva categoría</button></div>
       <div id="k-lista" class="cats-lista"></div>
+    </div>
+  </section>
+
+  <!-- ══ ANÁLISIS ══ -->
+  <section class="sec" data-sec="analisis" hidden>
+    <header class="cab">
+      <div><h1>Análisis y costes</h1><p>Ventas, gasto en producto y lo que queda, por meses y por días, juntando el local (TPV y Last App), Uber y Glovo. Todo sin IVA, para que el % de coste tenga sentido.</p></div>
+      <div class="cab-acc periodo" role="group" aria-label="Vista">
+        <button class="b b-mini" type="button" data-anvista="meses">Por meses</button>
+        <button class="b b-mini" type="button" data-anvista="dias">Por días</button>
+        <input type="month" id="an-mes" aria-label="Mes" hidden>
+      </div>
+    </header>
+    <p class="aviso" id="an-error" role="alert" hidden></p>
+    <div id="an-cuerpo">
+      <div class="pks" id="an-kpis"></div>
+      <div class="panel">
+        <div class="panel-cab"><h2 id="an-titulo-v">Ventas sin IVA</h2>
+          <div class="an-leyenda"><span><i class="an-punto an-local"></i>Local</span><span><i class="an-punto an-uber"></i>Uber Eats</span><span><i class="an-punto an-glovo"></i>Glovo</span></div></div>
+        <div id="an-ventas"></div>
+        <p class="nota" id="an-pista"></p>
+      </div>
+      <div class="panel">
+        <div class="panel-cab"><h2>Gasto en producto, en % de la venta sin IVA</h2>
+          <div class="an-leyenda"><span><i class="an-punto an-real"></i>Con coste real</span><span><i class="an-punto an-est"></i>Estimado</span></div></div>
+        <div id="an-fc"></div>
+        <p class="nota">La parte rayada es estimación: productos sin coste en Escandallos, o días sin detalle de productos. Cuanto menos rayado, más fiable el número.</p>
+      </div>
+      <div class="panel">
+        <div class="panel-cab"><h2>Qué deja cada canal</h2><span class="nota">Antes de personal, alquiler y suministros</span></div>
+        <div class="tabla-wrap"><table class="tabla" id="an-canales"></table></div>
+      </div>
+      <p><button class="b b-mini" type="button" id="an-ver-tabla">Ver en tabla</button></p>
+      <div class="panel" id="an-tabla-wrap" hidden><div class="tabla-wrap"><table class="tabla" id="an-tabla"></table></div></div>
     </div>
   </section>
 
@@ -955,32 +990,33 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612052358"></script>
-<script src="/pedir/acceso.js?v=202612052358"></script>
-<script src="/pedir/plano.js?v=202612052358"></script>
+<script src="/pedir/api.js?v=202612060013"></script>
+<script src="/pedir/acceso.js?v=202612060013"></script>
+<script src="/pedir/plano.js?v=202612060013"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612052358"></script>
-<script src="/pedir/factura.js?v=202612052358"></script>
-<script src="sec-plano.js?v=202612052358"></script>
-<script src="gestoria.js?v=202612052358"></script>
-<script src="sec-resumen.js?v=202612052358"></script>
-<script src="sec-facturas.js?v=202612052358"></script>
-<script src="sec-carta.js?v=202612052358"></script>
-<script src="sec-escandallos.js?v=202612052358"></script>
-<script src="sec-recomendaciones.js?v=202612052358"></script>
-<script src="sec-local.js?v=202612052358"></script>
-<script src="sec-pedidos.js?v=202612052358"></script>
-<script src="sec-reservas.js?v=202612052358"></script>
-<script src="sec-clientes.js?v=202612052358"></script>
-<script src="sec-control.js?v=202612052358"></script>
-<script src="sec-panel.js?v=202612052358"></script>
-<script src="sec-delivery.js?v=202612052358"></script>
-<script src="sec-promos.js?v=202612052358"></script>
-<script src="sec-informes.js?v=202612052358"></script>
-<script src="sec-resenas.js?v=202612052358"></script>
-<script src="sec-equipo.js?v=202612052358"></script>
-<script src="admin.js?v=202612052358"></script>
-<script src="/pedir/guia.js?v=202612052358"></script>
+<script src="/pedir/ticket.js?v=202612060013"></script>
+<script src="/pedir/factura.js?v=202612060013"></script>
+<script src="sec-plano.js?v=202612060013"></script>
+<script src="gestoria.js?v=202612060013"></script>
+<script src="sec-resumen.js?v=202612060013"></script>
+<script src="sec-facturas.js?v=202612060013"></script>
+<script src="sec-carta.js?v=202612060013"></script>
+<script src="sec-escandallos.js?v=202612060013"></script>
+<script src="sec-recomendaciones.js?v=202612060013"></script>
+<script src="sec-analisis.js?v=202612060013"></script>
+<script src="sec-local.js?v=202612060013"></script>
+<script src="sec-pedidos.js?v=202612060013"></script>
+<script src="sec-reservas.js?v=202612060013"></script>
+<script src="sec-clientes.js?v=202612060013"></script>
+<script src="sec-control.js?v=202612060013"></script>
+<script src="sec-panel.js?v=202612060013"></script>
+<script src="sec-delivery.js?v=202612060013"></script>
+<script src="sec-promos.js?v=202612060013"></script>
+<script src="sec-informes.js?v=202612060013"></script>
+<script src="sec-resenas.js?v=202612060013"></script>
+<script src="sec-equipo.js?v=202612060013"></script>
+<script src="admin.js?v=202612060013"></script>
+<script src="/pedir/guia.js?v=202612060013"></script>
 </body>
 </html>
 
