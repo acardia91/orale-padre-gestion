@@ -538,7 +538,7 @@ textarea{resize:vertical}
 .rv-prox-dia.on{border-color:var(--burdeos-m);box-shadow:0 0 0 3px var(--burdeos-cl)}
 .rv-prox-cab,.rv-prox-fila{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:10px 14px;font:inherit;color:inherit;cursor:pointer}
 .rv-prox-cab{background:var(--crema-3);border-bottom:1px solid var(--borde);justify-content:space-between}
-.rv-prox-cab b{text-transform:capitalize}
+.rv-prox-cab b{font-weight:700}
 .rv-prox-cab span{color:var(--humo);font-size:13px}
 .rv-prox-fila{border-bottom:1px solid var(--borde)}
 .rv-prox-fila:last-child{border-bottom:0}

@@ -33,7 +33,8 @@
     const porDia = new Map(); rs.forEach(r => { const d = iso(new Date(r.fecha)); if (!porDia.has(d)) porDia.set(d, []); porDia.get(d).push(r); });
     $('#rv-prox').innerHTML = [...porDia].map(([d, xs]) => {
       const nom = d === hoy ? 'Hoy' : d === man ? 'Mañana' : new Date(d + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-      return `<div class="rv-prox-dia${d === dia ? ' on' : ''}"><button type="button" class="rv-prox-cab" data-ir-dia="${d}"><b>${esc(nom)}</b><span>${xs.length} · ${xs.reduce((s, r) => s + r.personas, 0)} pers.</span></button>
+      const nomM = nom.charAt(0).toUpperCase() + nom.slice(1);
+      return `<div class="rv-prox-dia${d === dia ? ' on' : ''}"><button type="button" class="rv-prox-cab" data-ir-dia="${d}"><b>${esc(nomM)}</b><span>${xs.length} · ${xs.reduce((s, r) => s + r.personas, 0)} pers.</span></button>
         ${xs.map(r => `<button type="button" class="rv-prox-fila" data-ir-dia="${d}"><b>${new Date(r.fecha).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })}</b>
           <span>${esc(r.nombre)}</span><em>${r.personas} pers.</em><small>${r.origen === 'web' ? 'Web' : r.origen === 'telefono' ? 'Teléfono' : 'En el local'}</small>
           <i class="tag ${COLOR[r.estado]}">${ESTADOS[r.estado]}</i></button>`).join('')}</div>`;
