@@ -109,22 +109,36 @@
       add({ id: 'cobertura', nivel: 'media', area: 'Costes', titulo: `El ${Math.round(pc(sinCoste, lineasV))} % de lo vendido no tiene coste real`, dato: `Los que más pesan: ${lista(sin.map(p => p.nombre), 5)}`,
         porque: 'Sin coste real, el margen del Panel es una estimación. Con los 5 productos que más venden ya se corrige casi todo.', ir: '#escandallos', irTxt: 'Poner costes' }); }
 
-    // 4 · Ingeniería de carta
-    const conC = [...P.values()].filter(p => p.coste != null && p.uds > 0).map(p => { const precio = p.ventas / p.uds; return { ...p, precio, fcp: pc(p.coste, precio / 1.1), margen: precio / 1.1 - p.coste }; });
+    // 4 · Ingeniería de carta (método Kasavana y Smith): cada producto se compara con los de su categoría.
+    //     Popular = vende al menos el 70 % de lo que le tocaría a partes iguales. Rentable = deja más € que la media ponderada.
+    const catDe = new Map(); cats.forEach(c => (c.productos || []).forEach(id => { if (!catDe.has(id)) catDe.set(id, c.nombre || 'Carta'); }));
+    const conC = [...P.values()].filter(p => p.coste != null && p.uds > 0).map(p => { const precio = p.ventas / p.uds; return { ...p, precio, fcp: pc(p.coste, precio / 1.1), margen: precio / 1.1 - p.coste, cat: catDe.get(p.id) || 'Carta' }; });
     if (conC.length >= 6) {
-      const mUds = mediana(conC.map(p => p.uds)), mMar = mediana(conC.map(p => p.margen));
-      const caballos = conC.filter(p => p.uds >= mUds && p.fcp > 33).sort((a, b) => b.uds - a.uds);
-      const joyas = conC.filter(p => p.uds < mUds && p.margen >= mMar && p.fcp <= 30).sort((a, b) => b.margen - a.margen);
-      const estrellas = conC.filter(p => p.uds >= mUds && p.margen >= mMar).sort((a, b) => b.uds * b.margen - a.uds * a.margen);
-      if (caballos.length) { const extra = sum(caballos.slice(0, 3), p => p.uds * 50 / 1.1);
-        add({ id: 'caballos', nivel: 'media', area: 'Carta', titulo: 'Se venden mucho y dejan poco', dato: caballos.slice(0, 3).map(p => `${esc(p.nombre)} (${p.uds} uds, ${p1(p.fcp)} % de coste)`).join(' · '),
-          porque: `Son los productos que más salen pero con coste por encima del 33 %. Subir 0,50 € a estos ${Math.min(3, caballos.length)} habría dejado unos ${euros(Math.round(extra))} más en este periodo, casi sin perder ventas porque el cliente ya los elige.`,
-          pasos: ['Sube 0,30–0,50 € o ajusta la ración del ingrediente más caro.', 'Otra vía: véndelos en combo con bebida, que tiene mucho margen.'], ir: '#carta', irTxt: 'Abrir Carta' }); }
+      const grupos = {}; conC.forEach(p => (grupos[p.cat] = grupos[p.cat] || []).push(p));
+      const resto = []; Object.keys(grupos).forEach(c => { if (grupos[c].length < 3) { resto.push(...grupos[c]); delete grupos[c]; } });
+      const clasifica = (g, ref, nombre) => { const tu = sum(ref, p => p.uds), umbral = 0.7 * tu / ref.length, media = sum(ref, p => p.margen * p.uds) / tu;
+        g.forEach(p => { p.pop = p.uds >= umbral; p.alto = p.margen >= media; p.mediaCat = media; p.grupo = nombre; }); };
+      Object.keys(grupos).forEach(c => clasifica(grupos[c], grupos[c], c));
+      if (resto.length) clasifica(resto, resto.length >= 3 ? resto : conC, 'la carta');
+      const margenTotal = sum(conC, p => p.margen * p.uds);
+      const caballos = conC.filter(p => p.pop && !p.alto).sort((a, b) => b.uds * (b.mediaCat - b.margen) - a.uds * (a.mediaCat - a.margen));
+      const joyas = conC.filter(p => !p.pop && p.alto).sort((a, b) => b.margen - a.margen);
+      const estrellas = conC.filter(p => p.pop && p.alto).sort((a, b) => b.uds * b.margen - a.uds * a.margen);
+      const perros = conC.filter(p => !p.pop && !p.alto).sort((a, b) => a.uds * a.margen - b.uds * b.margen);
+      if (caballos.length) { const top = caballos.slice(0, 3), extra = sum(top, p => p.uds * 50 / 1.1);
+        add({ id: 'caballos', nivel: top.some(p => p.fcp > 33) ? 'media' : 'idea', area: 'Carta', titulo: 'Se venden mucho y dejan poco',
+          dato: top.map(p => `${esc(p.nombre)} (${p.uds} uds, deja ${euros(Math.round(p.margen))} frente a ${euros(Math.round(p.mediaCat))} de media en ${esc(p.grupo)})`).join(' · '),
+          porque: `Cada uno se compara con los de su misma categoría y por lo que deja en euros, no en porcentaje: el alquiler se paga con euros. Subir 0,50 € a estos ${top.length} habría dejado unos ${euros(Math.round(extra))} más en este periodo, casi sin perder ventas porque el cliente ya los elige.`,
+          pasos: ['Sube 0,30–0,50 € o ajusta la ración del ingrediente más caro.', 'Otra vía: véndelos en combo con bebida, que tiene mucho margen.', 'No los escondas: traen gente. Sólo hay que hacer que dejen más.'], ir: '#carta', irTxt: 'Abrir Carta' }); }
       if (joyas.length) add({ id: 'joyas', nivel: 'idea', area: 'Carta', titulo: 'Dejan mucho margen y se piden poco', dato: joyas.slice(0, 3).map(p => `${esc(p.nombre)} (${euros(Math.round(p.margen))} de margen, ${p.uds} uds)`).join(' · '),
-        porque: 'Son rentables pero el cliente no los ve. Lo que funciona: ponerlos arriba en su categoría, con buena foto, y que el equipo los recomiende.',
-        pasos: ['Súbelos al principio de su categoría y revisa la foto.', 'Mételos en la promoción del día flojo.'], ir: '#carta', irTxt: 'Ordenar la carta' });
-      if (estrellas.length) add({ id: 'estrellas', nivel: 'bien', area: 'Carta', titulo: 'Tus productos estrella', dato: lista(estrellas.map(p => `${p.nombre} (${p.uds} uds)`), 4),
-        porque: 'Se venden mucho y dejan buen margen. No los toques: que no se agoten nunca y que salgan siempre igual.', ir: '#informes', irTxt: 'Ver productos' });
+        porque: 'Dejan más euros que la media de su categoría pero el cliente no los ve. Lo que funciona: ponerlos arriba en su categoría, con buena foto, y que el equipo los recomiende.',
+        pasos: ['Súbelos al principio de su categoría y revisa la foto y el nombre.', 'Mételos en la promoción del día flojo o en las promos de delivery: aguantan el descuento.'], ir: '#carta', irTxt: 'Ordenar la carta' });
+      if (perros.length >= 2) add({ id: 'perros', nivel: 'idea', area: 'Carta', titulo: 'Ni se piden ni dejan margen', dato: perros.slice(0, 4).map(p => `${esc(p.nombre)} (${p.uds} uds, ${euros(Math.round(p.margen))} de margen)`).join(' · '),
+        porque: 'Venden menos que los de su categoría y además dejan menos euros. Ocupan sitio en la carta, en la cámara y en la cabeza del cliente.',
+        pasos: ['Si comparten ingredientes con otros platos: sube el precio o cambia la receta.', 'Si necesitan un ingrediente sólo para ellos: ocúltalos un mes y mira si alguien los echa de menos.'], ir: '#carta', irTxt: 'Abrir Carta' });
+      if (estrellas.length) { const t3 = estrellas.slice(0, 3), parte = margenTotal > 0 ? pc(sum(t3, p => p.margen * p.uds), margenTotal) : 0;
+        add({ id: 'estrellas', nivel: 'bien', area: 'Carta', titulo: 'Tus productos estrella', dato: lista(estrellas.map(p => `${p.nombre} (${p.uds} uds)`), 4),
+          porque: `Se venden más que los de su categoría y dejan más euros. ${t3.length > 1 ? `Los ${t3.length} primeros` : 'El primero'} deja${t3.length > 1 ? 'n' : ''} ${euros(Math.round(sum(t3, p => p.margen * p.uds)))} de margen, el ${Math.round(parte)} % de todo lo que deja la carta con coste. No los toques: que no se agoten nunca y que salgan siempre igual.`, ir: '#informes', irTxt: 'Ver productos' }); }
     }
     // 5 · Productos que no se venden
     if (conLineas >= 40) { const vendidos = new Set([...P.values()].map(p => p.id)); const muertos = prodsCarta.filter(p => !p.oculto && !vendidos.has(p.id) && !bebidas.has(p.id));
@@ -149,6 +163,14 @@
       if (flojo.media < med * 0.6) add({ id: 'dia-flojo', nivel: 'idea', area: 'Ventas', titulo: `El ${DIAS[flojo.w]} es tu día más flojo`, dato: `${euros(Math.round(flojo.media))} de media, frente a ${euros(Math.round(fuerte.media))} los ${DIAS[fuerte.w]}`,
         porque: 'Los costes fijos (alquiler, personal mínimo) son los mismos ese día. Una promoción sólo para ese día llena sin regalar margen el resto de la semana.',
         pasos: [`Crea una promoción sólo para los ${DIAS[flojo.w]} (2x1 en un producto de buen margen, o bebida gratis con el combo).`, 'Anúnciala en redes el día antes.'], ir: '#promos', irTxt: 'Crear promoción' }); }
+    // Mismo día de la semana frente al periodo anterior (sala y web; hoy no cuenta porque el día no ha terminado)
+    { const hoy = iso(new Date()); const wd = a => { const m = {}; a.forEach(x => { const dt = new Date(x.fecha), k = iso(dt); if (k === hoy) return; const o = m[dt.getDay()] = m[dt.getDay()] || { v: 0, f: new Set() }; o.v += x.total || 0; o.f.add(k); }); return m; };
+      const A = wd(D.ts.concat(D.im)), B = wd(D.tsPrev.concat(D.imPrev));
+      const caidas = Object.keys(A).filter(w => B[w] && A[w].f.size >= 3 && B[w].f.size >= 3).map(w => { const a = A[w].v / A[w].f.size, b = B[w].v / B[w].f.size; return { w: +w, a, b, v: pc(a - b, b) }; }).filter(x => x.b > 0 && x.v <= -20).sort((x, y) => (x.a - x.b) - (y.a - y.b));
+      if (caidas.length) { const c = caidas[0];
+        add({ id: 'dia-cae', nivel: 'media', area: 'Ventas', titulo: `Los ${DIAS[c.w]} venden un ${Math.round(-c.v)} % menos que antes`, dato: `${euros(Math.round(c.a))} de media por ${DIAS[c.w]}, frente a ${euros(Math.round(c.b))} en los ${DIASN} días anteriores${caidas.length > 1 ? ` · también caen: ${caidas.slice(1, 3).map(x => DIAS[x.w]).join(' y ')}` : ''}`,
+          porque: 'Se compara cada día sólo con su mismo día de la semana, que es la comparación justa (un martes nunca se parece a un sábado). Cuando cae un día concreto suele haber una causa concreta: un cambio de horario o de turno, una promoción que se quitó, o un competidor con oferta ese día.',
+          pasos: [`Mira qué cambió los ${DIAS[c.w]}: horario, equipo, promoción o eventos de la zona.`, 'Compara en Informes si ese día bajan los tickets o el ticket medio.'], ir: '#analisis', irTxt: 'Ver día a día' }); } }
     const horas = Object.entries(porHora).sort((a, b) => b[1] - a[1]);
     if (horas.length >= 4 && ventas > 0) { const top2 = horas.slice(0, 2); const conc = pc(top2[0][1] + top2[1][1], ventas);
       if (conc > 45) add({ id: 'horas', nivel: 'idea', area: 'Operativa', titulo: `Casi la mitad de la venta se hace en 2 horas`, dato: `${Math.round(conc)} % entre las ${top2.map(x => x[0] + ':00').sort().join(' y las ')}`,
@@ -162,6 +184,16 @@
       if (dep > 40) add({ id: 'dependencia', nivel: 'media', area: 'Delivery', titulo: `El ${Math.round(dep)} % de la venta viene de Uber y Glovo`, dato: `${euros(dv.ventas)} de delivery sobre ${euros(total)}${netoPct ? ` · te queda el ${Math.round(netoPct)} % después de comisiones` : ''}`,
         porque: 'Las plataformas se quedan en torno a un 30 %. Cada pedido que pases a tu web o a recoger te deja casi el doble de margen.',
         pasos: ['Empuja la recogida en tu web: QR en el local, en redes y en la ficha de Google.', 'Ofrece algo sólo en tu web (un extra o un postre de regalo en la primera compra).'], ir: '#delivery', irTxt: 'Abrir Delivery' });
+      // Comisión efectiva: lo que de verdad se queda la plataforma (comisión + promociones que pagas tú + anuncios + reembolsos)
+      [['uber', 'Uber Eats'], ['glovo', 'Glovo']].forEach(([pl, nom]) => {
+        const rs = D.deliv.filter(r => r.plataforma === pl && r.neto != null && r.ventas > 0); const v = sum(rs, r => r.ventas), n = sum(rs, r => r.neto);
+        if (v < 20000) return; const ef = pc(v - n, v), queda = 100 - ef - (baseCon ? fc : 30);
+        const d = `${euros(v - n)} de ${euros(v)} vendidos · de cada 100 € te quedan unos ${Math.round(queda)} € después de plataforma y producto${baseCon ? '' : ' (producto estimado al 30 %)'}`;
+        if (ef > 35) add({ id: 'comision-' + pl, nivel: ef > 40 ? 'alta' : 'media', area: 'Delivery', titulo: `${nom} se queda el ${p1(ef)} % de cada pedido`, dato: d,
+          porque: 'Es la comisión efectiva: la comisión del contrato (en torno al 30 %) más las promociones que pagas tú, los anuncios y los reembolsos. Todo lo que pasa del 30–35 % son promos y anuncios, y eso sí lo decides tú.',
+          pasos: [`Mira en ${nom} qué promociones están activas y cuánto han costado en el periodo.`, 'Deja las promociones sólo en productos con buen margen (mira «Dejan mucho margen y se piden poco»).', 'Si pagas anuncios, comprueba que traen pedidos nuevos y no clientes que ya te pedían.', 'Valora un precio algo más alto en la plataforma que en el local para cubrir la comisión.'], ir: '#analisis', irTxt: 'Ver qué deja cada canal' });
+        else if (ef <= 32) add({ id: 'comision-' + pl, nivel: 'bien', area: 'Delivery', titulo: `${nom}: comisión efectiva del ${p1(ef)} %`, dato: d, porque: 'Estás cerca de la comisión de contrato: las promociones y anuncios no se están comiendo el margen.', ir: '#analisis', irTxt: 'Ver qué deja cada canal' });
+      });
       if (ventasT > 0 && pc(web, total) < 5) add({ id: 'web', nivel: 'idea', area: 'Canal propio', titulo: 'Tu web de pedidos casi no se usa', dato: `${euros(web)} por la web (${p1(pc(web, total))} % del total)`,
         porque: 'Es el canal sin comisión. Los locales que lo mueven lo hacen con QR visible, enlace en Google e Instagram y una ventaja clara por pedir ahí.', pasos: ['Imprime el QR para pedir (está en Carta) y ponlo en caja y en las bolsas de recogida.', 'Pon el enlace en la ficha de Google y en la bio de Instagram.'], ir: '#carta', irTxt: 'Sacar QR para pedir' });
       if (dv.pedidos >= 20 && pc(dv.malos, dv.pedidos) > 4) add({ id: 'incidencias', nivel: 'alta', area: 'Delivery', titulo: `${p1(pc(dv.malos, dv.pedidos))} % de pedidos de delivery con problema`, dato: `${dv.malos} cancelados o con error de ${dv.pedidos} pedidos`,
