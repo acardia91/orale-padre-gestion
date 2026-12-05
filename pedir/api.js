@@ -306,6 +306,12 @@
     // ── cocina ──
     async sesion() { return { email: 'demo@oralepadre.com', locales: ['tomares', 'san-luis'], roles: { tomares: 'encargado', 'san-luis': 'encargado' } }; },
     async entrar() { return this.sesion(); },
+    async entrarCamarero(usuario, pin) {
+      const e = lee('op-demo-equipo', []).find(x => x.activo !== false && x.id === String(usuario).trim().toLowerCase() && x.pin === pin);
+      if (!e) throw new Error('PIN: Usuario o PIN incorrectos.');
+      const t = lee('op-demo-turno', {}); e.locales.forEach(l => { t[l] = e.id; }); guarda('op-demo-turno', t);
+      return { ...(await this.sesion()), persona: { id: e.id, nombre: e.nombre, rol: e.rol } };
+    },
     async enlaceEmail() { throw new Error('DEMO: en modo demo no hace falta entrar'); },
     async cambiarPassword() { throw new Error('DEMO: en modo demo no hay contraseñas'); },
     async salir() {},
@@ -677,6 +683,15 @@
       return { email: data.session.user.email, locales: filas.map(r => r.local), roles: Object.fromEntries(filas.map(r => [r.local, r.rol])) };
     },
     async entrar(email, pass) { ok(await cliente().auth.signInWithPassword({ email, password: pass })); return this.sesion(); },
+    // TPV camarero: sólo usuario + PIN. La función del servidor comprueba (con bloqueo) y devuelve la sesión de esa persona.
+    async entrarCamarero(usuario, pin) {
+      const r = await fetch(`${CONFIG.supabaseUrl}/functions/v1/tpv-camarero`, { method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey }, body: JSON.stringify({ usuario, pin }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.access_token) throw new Error('PIN: ' + (j.error || 'no se ha podido entrar'));
+      ok(await cliente().auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token }));
+      return { ...(await this.sesion()), persona: j.persona };
+    },
     async salir() { await cliente().auth.signOut(); },
     // Entrar sin contraseña: Supabase manda un enlace al email (sólo a usuarios que ya existen).
     async enlaceEmail(email) {
