@@ -531,3 +531,21 @@ textarea{resize:vertical}
   .contenido table{display:block;max-width:100%;overflow-x:auto}
   .contenido img,.contenido canvas,.contenido svg{max-width:100%}
 }
+
+/* ── Reservas: próximas ── */
+#rv-prox{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto}
+.rv-prox-dia{border:1px solid var(--borde);border-radius:14px;overflow:hidden;background:var(--blanco)}
+.rv-prox-dia.on{border-color:var(--burdeos-m);box-shadow:0 0 0 3px var(--burdeos-cl)}
+.rv-prox-cab,.rv-prox-fila{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:10px 14px;font:inherit;color:inherit;cursor:pointer}
+.rv-prox-cab{background:var(--crema-3);border-bottom:1px solid var(--borde);justify-content:space-between}
+.rv-prox-cab b{text-transform:capitalize}
+.rv-prox-cab span{color:var(--humo);font-size:13px}
+.rv-prox-fila{border-bottom:1px solid var(--borde)}
+.rv-prox-fila:last-child{border-bottom:0}
+.rv-prox-fila:hover{background:#FAFAFB}
+.rv-prox-fila b{min-width:46px;font-variant-numeric:tabular-nums}
+.rv-prox-fila span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rv-prox-fila em{font-style:normal;font-weight:600;white-space:nowrap}
+.rv-prox-fila small{color:var(--humo);min-width:70px}
+.rv-prox-fila i{font-style:normal}
+@media (max-width:600px){.rv-prox-fila small{display:none}}

@@ -16,8 +16,33 @@
     [lista, mesas, local, horasDia] = await Promise.all([api.reservasEntre(LOCAL, d.toISOString(), h.toISOString()), mesas.length ? mesas : api.mesas(LOCAL),
       api.local(LOCAL), api.horasReserva ? api.horasReserva(LOCAL, dia, 1).catch(() => []) : []]);
     lista.sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
-    pinta(); pintaOcupacion();
+    pinta(); pintaOcupacion(); pintaProximas();
   }
+
+  /* ── Próximas reservas: de hoy (desde la medianoche) a 90 días, agrupadas por día ── */
+  async function pintaProximas() {
+    const desde = new Date(); desde.setHours(0, 0, 0, 0); const hasta = new Date(desde); hasta.setDate(hasta.getDate() + 90);
+    let rs = [];
+    try { rs = await api.reservasEntre(LOCAL, desde.toISOString(), hasta.toISOString()); }
+    catch (ex) { $('#rv-prox').innerHTML = `<p class="aviso">${esc(mensajeError(ex))}</p>`; return; }
+    rs = rs.filter(r => ['pendiente', 'confirmada', 'sentada'].includes(r.estado)).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+    const pers = rs.reduce((s, r) => s + r.personas, 0);
+    $('#rv-prox-n').textContent = rs.length ? `${rs.length} reserva${rs.length === 1 ? '' : 's'} · ${pers} comensales` : '';
+    if (!rs.length) { $('#rv-prox').innerHTML = '<p class="nota">No hay reservas próximas.</p>'; return; }
+    const hoy = iso(new Date()), man = iso(new Date(Date.now() + 864e5));
+    const porDia = new Map(); rs.forEach(r => { const d = iso(new Date(r.fecha)); if (!porDia.has(d)) porDia.set(d, []); porDia.get(d).push(r); });
+    $('#rv-prox').innerHTML = [...porDia].map(([d, xs]) => {
+      const nom = d === hoy ? 'Hoy' : d === man ? 'Mañana' : new Date(d + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+      return `<div class="rv-prox-dia${d === dia ? ' on' : ''}"><button type="button" class="rv-prox-cab" data-ir-dia="${d}"><b>${esc(nom)}</b><span>${xs.length} · ${xs.reduce((s, r) => s + r.personas, 0)} pers.</span></button>
+        ${xs.map(r => `<button type="button" class="rv-prox-fila" data-ir-dia="${d}"><b>${new Date(r.fecha).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })}</b>
+          <span>${esc(r.nombre)}</span><em>${r.personas} pers.</em><small>${r.origen === 'web' ? 'Web' : r.origen === 'telefono' ? 'Teléfono' : 'En el local'}</small>
+          <i class="tag ${COLOR[r.estado]}">${ESTADOS[r.estado]}</i></button>`).join('')}</div>`;
+    }).join('');
+  }
+  $('#rv-prox').addEventListener('click', e => {
+    const b = e.target.closest('[data-ir-dia]'); if (!b) return;
+    dia = b.dataset.irDia; cargar().then(() => $('#rv-kpis').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  });
   function pinta() {
     const vivas = lista.filter(r => r.estado !== 'cancelada');
     const k = (t, v, s) => `<div class="kpi"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
