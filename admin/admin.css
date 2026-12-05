@@ -570,3 +570,24 @@ textarea{resize:vertical}
 .pl-canales b{color:var(--tinta);font-size:14px}
 .pl-canales small{font-size:11px;color:var(--humo)}
 @media (max-width:600px){.pl-canales{grid-template-columns:1fr}}
+
+/* ── Escandallos ── */
+.es-aviso{margin-top:14px}
+.es-tabla tbody tr[data-ep]{cursor:pointer}
+.es-tabla tbody tr[data-ep]:hover td{background:#FBF9F7}
+.es-tabla tr.es-sin td:first-child b{color:var(--burdeos)}
+.es-tabla tr.es-abierta td{background:#FBF9F7}
+.es-tabla tr.es-det>td{background:#FBF9F7;padding:4px 14px 18px}
+.es-ficha h3{font-size:15px;margin:8px 0}
+.es-lineas{background:var(--blanco);border:1px solid var(--borde);border-radius:12px;font-size:13px}
+.es-lineas tfoot td{padding:10px;border-top:1px solid var(--borde);font-weight:600}
+.es-acciones{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-top:14px}
+.es-acciones label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--humo)}
+.es-acciones select{max-width:260px}
+.es-o{color:var(--humo);font-size:12px;padding-bottom:8px}
+.es-receta{background:var(--blanco);border:1px solid var(--borde);border-radius:var(--r);margin:0 0 10px;padding:0 16px;box-shadow:var(--sombra)}
+.es-receta summary{cursor:pointer;padding:14px 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;list-style:none}
+.es-receta summary::-webkit-details-marker{display:none}
+.es-receta summary small{flex-basis:100%;color:var(--humo);font-size:12px}
+.es-r-coste{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.es-receta[open]{padding-bottom:14px}

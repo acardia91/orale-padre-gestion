@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="admin.css?v=202612052327">
-<link rel="stylesheet" href="/pedir/estilo.css?v=202612052327">
+<link rel="stylesheet" href="admin.css?v=202612052338">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612052338">
 </head>
 <body>
 
@@ -39,6 +39,7 @@
       <a href="#resenas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span>Reseñas</span><em class="cuenta-nuevos" id="a-resenas" hidden></em></a>
       <a href="#delivery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4"/></svg><span>Delivery</span></a>
       <a href="#carta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></svg><span>Carta y productos</span></a>
+      <a href="#escandallos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M7 15h10"/></svg><span>Escandallos</span></a>
       <a href="#control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Control y caja</span></a>
       <a href="#clientes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8"/></svg><span>Clientes</span></a>
       <a href="#promos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8zM7 7h.01"/></svg><span>Promociones</span></a>
@@ -365,6 +366,33 @@
       <p class="nota">El orden de aquí es el orden en la web y en el TPV. Las promos de días concretos solo se ven esos días.</p>
       <div class="filtros"><button class="b b-ok b-mini" type="button" id="k-nueva">+ Nueva categoría</button></div>
       <div id="k-lista" class="cats-lista"></div>
+    </div>
+  </section>
+
+  <!-- ══ ESCANDALLOS ══ -->
+  <section class="sec" data-sec="escandallos" hidden>
+    <header class="cab">
+      <div><h1>Escandallos</h1><p>Cuánto cuesta hacer cada producto de la carta de este local, con las recetas de <b>app.oralepadre.com</b> (aquí sólo se leen; las recetas y los precios de ingredientes se cambian allí). Lo que no tenga coste se estima con el % de Delivery → Ajustes y sale en rojo.</p></div>
+      <div class="cab-acc"><button class="b" type="button" id="es-recargar">Volver a leer recetas</button></div>
+    </header>
+    <p class="aviso" id="es-error" role="alert" hidden></p>
+    <div class="kpis" id="es-kpis"></div>
+    <p class="aviso es-aviso" id="es-aviso" hidden></p>
+    <div class="pestanas" role="tablist">
+      <button type="button" role="tab" data-estab="carta" class="activa">Carta de este local</button>
+      <button type="button" role="tab" data-estab="recetas">Recetas (app.oralepadre)</button>
+    </div>
+    <div id="es-carta">
+      <div class="filtros">
+        <input type="search" id="es-buscar" placeholder="Buscar producto…" autocomplete="off">
+        <select id="es-filtro" aria-label="Origen del coste"><option value="">Todos</option><option value="estimado">Sin coste (estimado)</option><option value="receta">Con receta</option><option value="mano">Puesto a mano</option></select>
+      </div>
+      <p class="nota">Toca un producto para ver su receta, enlazarlo con otra receta si el nombre no coincide o ponerle el coste a mano (bebidas, postres…).</p>
+      <div class="tabla-wrap"><table class="tabla es-tabla" id="es-tabla"></table></div>
+    </div>
+    <div id="es-recetas" hidden>
+      <div class="filtros"><input type="search" id="es-buscar-r" placeholder="Buscar receta…" autocomplete="off"></div>
+      <div id="es-lista-r"></div>
     </div>
   </section>
 
@@ -904,30 +932,31 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612052327"></script>
-<script src="/pedir/acceso.js?v=202612052327"></script>
-<script src="/pedir/plano.js?v=202612052327"></script>
+<script src="/pedir/api.js?v=202612052338"></script>
+<script src="/pedir/acceso.js?v=202612052338"></script>
+<script src="/pedir/plano.js?v=202612052338"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612052327"></script>
-<script src="/pedir/factura.js?v=202612052327"></script>
-<script src="sec-plano.js?v=202612052327"></script>
-<script src="gestoria.js?v=202612052327"></script>
-<script src="sec-resumen.js?v=202612052327"></script>
-<script src="sec-facturas.js?v=202612052327"></script>
-<script src="sec-carta.js?v=202612052327"></script>
-<script src="sec-local.js?v=202612052327"></script>
-<script src="sec-pedidos.js?v=202612052327"></script>
-<script src="sec-reservas.js?v=202612052327"></script>
-<script src="sec-clientes.js?v=202612052327"></script>
-<script src="sec-control.js?v=202612052327"></script>
-<script src="sec-panel.js?v=202612052327"></script>
-<script src="sec-delivery.js?v=202612052327"></script>
-<script src="sec-promos.js?v=202612052327"></script>
-<script src="sec-informes.js?v=202612052327"></script>
-<script src="sec-resenas.js?v=202612052327"></script>
-<script src="sec-equipo.js?v=202612052327"></script>
-<script src="admin.js?v=202612052327"></script>
-<script src="/pedir/guia.js?v=202612052327"></script>
+<script src="/pedir/ticket.js?v=202612052338"></script>
+<script src="/pedir/factura.js?v=202612052338"></script>
+<script src="sec-plano.js?v=202612052338"></script>
+<script src="gestoria.js?v=202612052338"></script>
+<script src="sec-resumen.js?v=202612052338"></script>
+<script src="sec-facturas.js?v=202612052338"></script>
+<script src="sec-carta.js?v=202612052338"></script>
+<script src="sec-escandallos.js?v=202612052338"></script>
+<script src="sec-local.js?v=202612052338"></script>
+<script src="sec-pedidos.js?v=202612052338"></script>
+<script src="sec-reservas.js?v=202612052338"></script>
+<script src="sec-clientes.js?v=202612052338"></script>
+<script src="sec-control.js?v=202612052338"></script>
+<script src="sec-panel.js?v=202612052338"></script>
+<script src="sec-delivery.js?v=202612052338"></script>
+<script src="sec-promos.js?v=202612052338"></script>
+<script src="sec-informes.js?v=202612052338"></script>
+<script src="sec-resenas.js?v=202612052338"></script>
+<script src="sec-equipo.js?v=202612052338"></script>
+<script src="admin.js?v=202612052338"></script>
+<script src="/pedir/guia.js?v=202612052338"></script>
 </body>
 </html>
 
