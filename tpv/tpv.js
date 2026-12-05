@@ -57,6 +57,19 @@
     if (!s) { $('#vista-entrar').hidden = false; return; }
     entrar(s);
   })();
+  // TPV camarero (?movil): se entra sólo con usuario + PIN. Este móvil lo recuerda para la próxima vez.
+  const MODO_CAMARERO = new URLSearchParams(location.search).has('movil') || ls('op-tpv-movil') === true;
+  if (MODO_CAMARERO && !DEMO) { ls('op-tpv-movil', true); $('#form-entrar').hidden = true; $('#form-camarero').hidden = false; }
+  $('#e-a-local').onclick = () => ls('op-tpv-movil', false);
+  { const u = ls('op-tpv-usuario'); if (u) { $('#ec-usuario').value = u; } }
+  $('#form-camarero').addEventListener('submit', async e => {
+    e.preventDefault(); $('#ec-error').hidden = true; const b = $('#ec-entrar'); b.disabled = true; b.textContent = 'Entrando…';
+    const usuario = $('#ec-usuario').value.trim().toLowerCase(), pin = $('#ec-pin').value.trim();
+    try { const s = await api.entrarCamarero(usuario, pin); ls('op-tpv-usuario', usuario); $('#ec-pin').value = ''; entrar(s); }
+    catch (ex) { $('#ec-error').textContent = mensajeError(ex); $('#ec-error').hidden = false; $('#ec-pin').value = ''; $('#ec-pin').focus(); }
+    finally { b.disabled = false; b.textContent = 'Entrar'; }
+  });
+  if (!MODO_CAMARERO || DEMO) { /* nada */ } else setTimeout(() => { if (!$('#vista-entrar').hidden) ($('#ec-usuario').value ? $('#ec-pin') : $('#ec-usuario')).focus(); }, 300);
   $('#form-entrar').addEventListener('submit', async e => {
     e.preventDefault(); $('#e-error').hidden = true;
     try { entrar(await api.entrar($('#e-email').value.trim(), $('#e-pass').value)); }
@@ -132,7 +145,7 @@
     else if (e.key === 'Backspace') { pin = pin.slice(0, -1); pintaPin(); }
     else if (e.key === 'Enter') probarPin();
   });
-  $('#bl-salir').onclick = async () => { if (confirm('¿Cerrar la sesión de este TPV? Para volver a abrirlo hará falta el email y la contraseña del local.')) { await api.salir(); fueraDeSesion(); } };
+  $('#bl-salir').onclick = async () => { if (confirm(MODO_CAMARERO ? '¿Cerrar tu sesión? Para volver a entrar, tu usuario y tu PIN.' : '¿Cerrar la sesión de este TPV? Para volver a abrirlo hará falta el email y la contraseña del local.')) { await api.salir(); fueraDeSesion(); } };
   $('#t-quien').onclick = () => {
     if (!conEquipo) return;
     if (Object.values(pendientes).some(l => l.length) && !confirm('Hay productos sin enviar a cocina. ¿Cambiar de persona igualmente?')) return;

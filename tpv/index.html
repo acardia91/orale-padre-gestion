@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="tpv.css?v=202612040841">
+<link rel="stylesheet" href="tpv.css?v=202612051342">
 </head>
 <body>
 
@@ -31,6 +31,18 @@
     <p class="e-error" id="e-error" role="alert" hidden></p>
     <p class="e-pin-ayuda"><b>¿Tienes PIN?</b> El PIN no va aquí. Esta pantalla sale una sola vez por tablet: se abre con un <b>email y contraseña</b> (del local o de un encargado). Después aparece el teclado <b>«¿Quién eres?»</b> y ahí cada uno teclea su PIN.</p>
     <p class="e-ayuda"><a href="/tpv/?demo">Practicar sin tocar nada real</a> · modo prueba para aprender a usar el TPV</p>
+    <p class="e-ayuda"><a href="/tpv/?movil" id="e-a-camarero">¿Eres camarero? Entra con tu usuario y PIN</a></p>
+  </form>
+  <form id="form-camarero" hidden>
+    <a class="e-volver" href="/">‹ Volver al inicio</a>
+    <img src="/img/logo-tinta.png" alt="Órale Padre" width="160">
+    <h1>TPV camarero</h1>
+    <label>Usuario<input id="ec-usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="tu nombre (p. ej. angy)" required></label>
+    <label>PIN<input id="ec-pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="current-password" required></label>
+    <button class="b b-ok" type="submit" id="ec-entrar">Entrar</button>
+    <p class="e-error" id="ec-error" role="alert" hidden></p>
+    <p class="e-ayuda">Tu usuario es tu nombre. ¿No tienes PIN o no te acuerdas? Pídeselo a un encargado.</p>
+    <p class="e-ayuda"><a href="/tpv/" id="e-a-local">Entrar con el email del local</a></p>
   </form>
 </section>
 
@@ -438,13 +450,13 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612040841"></script>
-<script src="/pedir/acceso.js?v=202612040841"></script>
+<script src="/pedir/api.js?v=202612051342"></script>
+<script src="/pedir/acceso.js?v=202612051342"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612040841"></script>
-<script src="/pedir/plano.js?v=202612040841"></script>
-<script src="/pedir/ayuda.js?v=202612040841"></script>
-<script src="tpv.js?v=202612040841"></script>
-<script src="/pedir/rapido.js?v=202612040841"></script>
+<script src="/pedir/ticket.js?v=202612051342"></script>
+<script src="/pedir/plano.js?v=202612051342"></script>
+<script src="/pedir/ayuda.js?v=202612051342"></script>
+<script src="tpv.js?v=202612051342"></script>
+<script src="/pedir/rapido.js?v=202612051342"></script>
 </body>
 </html>
