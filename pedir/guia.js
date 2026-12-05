@@ -70,6 +70,13 @@
       pasos: [['#pd-canal', 'Canal', 'Web, sala, QR…'], ['#pd-estado', 'Estado', 'Nuevo, preparando, listo, entregado, cancelado.'], ['#pd-kpis', 'Totales', 'Cuántos pedidos y cuánto suman.'], ['#pd-lista', 'Lista', 'Toca uno para ver lo que lleva.']],
       faq: [['Un pedido web no aparece en cocina', 'Mira su estado aquí y en Comandas. Si está «nuevo», cocina aún no lo ha aceptado.']],
     },
+    escandallos: {
+      titulo: 'Escandallos',
+      que: 'Cuánto cuesta hacer cada producto de la carta de este local, con las recetas de <b>app.oralepadre.com</b>. Las recetas se cambian allí; aquí sólo se leen.',
+      como: ['Los productos <b>en rojo</b> no tienen coste: el Panel los estima con el % de Delivery → Ajustes.', 'Toca un producto para ver su receta (ingredientes, cantidad y precio) o enlazarlo con otra receta si el nombre no coincide.', 'Las bebidas y lo que no tiene receta se ponen <b>a mano</b>.'],
+      pasos: [['#es-kpis', 'Resumen', 'Cuántos productos tienen coste de receta, cuántos a mano y cuántos están sin coste, y el food cost medio.'], ['#es-filtro', 'Filtro', 'Elige «Sin coste» para ver sólo lo que falta.'], ['#es-tabla', 'Productos', 'Toca uno para ver la receta, enlazarla o poner el coste a mano.'], ['[data-estab="recetas"]', 'Recetas', 'En «Recetas» ves las de app.oralepadre con su desglose.']],
+      faq: [['He cambiado una receta y aquí no cambia', 'Pulsa «Volver a leer recetas». Si aparece «Receta cambiada», pulsa «Actualizar con la receta».'], ['¿Qué es el food cost?', 'Coste del producto entre su precio sin IVA. Lo sano es 30 % o menos.']],
+    },
     carta: {
       titulo: 'Carta y productos',
       que: 'Lo que cambies aquí sale en la web de pedidos, en el TPV y en la carta del QR <b>cuando pulses Publicar</b>.',

@@ -240,6 +240,10 @@
     async guardarCostes(local, costes) { const t = lee('op-demo-costes', {}); t[local] = t[local] || {};
       costes.forEach(c => { if (c.coste == null) delete t[local][c.producto]; else t[local][c.producto] = { producto: c.producto, coste: c.coste, fuente: c.fuente }; });
       guarda('op-demo-costes', t); return costes.length; },
+    async escandallosDetalle() { const L = (n, c, q, u, cu) => ({ tipo: 'ingrediente', nombre: n, cantidad: q, unidad: u, coste_unidad: cu, coste: Math.round(q * cu * 100) });
+      return [{ nombre: 'Don Brasa', categoria: 'Burritos', coste: 308, rinde: 1, precios: { local: 11.9, delivery: 13.9 }, lineas: [L('Tortilla 30 cm', 0, 1, 'ud', 0.32), L('Ternera brasa', 0, 0.12, 'kg', 14.5), L('Arroz', 0, 0.08, 'kg', 1.6), L('Frijoles', 0, 0.06, 'kg', 2.2), L('Queso', 0, 0.03, 'kg', 7.9)] },
+        { nombre: 'Black Chancho', categoria: 'Burritos', coste: 169, rinde: 1, precios: { local: 10.9 }, lineas: [L('Tortilla 30 cm', 0, 1, 'ud', 0.32), L('Cerdo', 0, 0.12, 'kg', 7.4), L('Arroz', 0, 0.08, 'kg', 1.6)] },
+        { nombre: 'Pollo Padre', categoria: 'Burritos', coste: 198, rinde: 1, precios: {}, lineas: [L('Tortilla 30 cm', 0, 1, 'ud', 0.32), L('Pollo', 0, 0.13, 'kg', 9.2)] }]; },
     async costesEscandallo() { return [{ nombre: 'Don Brasa', coste: 308 }, { nombre: 'Black Chancho', coste: 169 }, { nombre: 'Dona Dolores', coste: 191 }, { nombre: 'Pollo Padre', coste: 198 }]; },
     async pedidosEntre(local, desde, hasta) { return lee(K.pedidos, []).filter(p => p.local === local && p.creado >= desde && p.creado < hasta); },
     async ventasImportadasEntre() { return []; },
@@ -764,6 +768,7 @@
     async guardarAjustesDelivery(d) { ok(await cliente().rpc('guardar_ajustes_delivery', { p_datos: d })); },
     async guardarCostes(local, costes) { return ok(await cliente().rpc('guardar_costes', { p_local: local, p_costes: costes })); },
     async costesEscandallo() { return ok(await cliente().rpc('costes_escandallo')); },
+    async escandallosDetalle() { return ok(await cliente().rpc('escandallos_detalle')); },
     async pedidosEntre(local, desde, hasta) { return ok(await cliente().from('pedidos').select('*').eq('local', local).gte('creado', desde).lt('creado', hasta).order('creado')); },
     async cuentasEntre(local, desde, hasta) { return ok(await cliente().from('cuentas').select('*').eq('local', local).gte('abierta', desde).lt('abierta', hasta).order('abierta')); },
     async ventasImportadasEntre(local, desde, hasta) { return ok(await cliente().from('ventas_importadas').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('fecha')); },
