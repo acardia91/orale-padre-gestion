@@ -11,7 +11,7 @@
   const pct = (a, b) => b ? Math.round(a * 1000 / b) / 10 : 0;
   const eurK = c => Math.abs(c) >= 1000000 ? (c / 100000).toFixed(1).replace('.', ',') + ' k€' : euros(c);
   const DELIV_LOCALES = { 'san-luis': 'San Luis', remedios: 'Los Remedios', 'sevilla-este': 'Sevilla Este', tomares: 'Tomares' };
-  let LOCAL, LOCALES = [], rango = 'hoy';
+  let LOCAL, LOCALES = [], rango = 'hoy', PCT_SIN = 30;
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || DELIV_LOCALES[id] || id).replace(/^Órale Padre\s*/, '');
 
   function calcRango(r) {
@@ -32,6 +32,8 @@
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL];
     const di = d.toISOString(), hi = h.toISOString();
     let datos, delivery = [], resumenes = [];
+    // % de coste para lo que no tiene escandallo: el mismo de los ajustes de Delivery/Informes (30 % si no hay).
+    try { const aj = await api.ajustesDelivery(); if (aj && aj.coste_pct_sin_detalle != null) PCT_SIN = +aj.coste_pct_sin_detalle; } catch (e) {}
     try {
       [datos, delivery, resumenes] = await Promise.all([
         Promise.all(ids.map(async id => {
@@ -52,7 +54,7 @@
   function pinta(datos, delivery, resumenes, d, h) {
     // ── Cálculo ──
     const porLocal = {}; const prods = new Map(); const porHora = {}; const porDia = {}; const metodos = {};
-    let ventas = 0, base = 0, gasto = 0, tickets = 0, sinCoste = 0, baseConCoste = 0, imp = 0, sala = 0, web = 0;
+    let ventas = 0, base = 0, gasto = 0, tickets = 0, sinCoste = 0, baseConCoste = 0, imp = 0, sala = 0, web = 0, estimado = 0;
     const unDia = (h - d) <= 86400000 + 3600000;
     const clave = f => unDia ? new Date(f).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }) : iso(new Date(f));
     datos.forEach(({ id, ts, costes, imp: importadas }) => {
@@ -66,8 +68,9 @@
         const k = clave(t.fecha); (unDia ? porHora : porDia)[k] = ((unDia ? porHora : porDia)[k] || { propio: 0, delivery: 0 }); (unDia ? porHora : porDia)[k].propio += t.total;
         let costeTicket = 0, todoConCoste = true;
         (t.lineas || []).forEach(l => {
-          const c = costes[l.producto]; const g = c ? c.coste * l.cantidad : 0;
-          if (!c) { todoConCoste = false; sinCoste += l.unitario * l.cantidad; }
+          // Sin escandallo: se estima con el % de ajustes sobre la venta sin IVA (como en Informes).
+          const c = costes[l.producto]; const g = c ? c.coste * l.cantidad : Math.round(l.unitario * l.cantidad / 1.1 * PCT_SIN / 100);
+          if (!c) { todoConCoste = false; sinCoste += l.unitario * l.cantidad; estimado += g; }
           costeTicket += g;
           const p = prods.get(l.nombre) || { nombre: l.nombre, uds: 0, ventas: 0, gasto: 0, conCoste: !!c };
           p.uds += l.cantidad; p.ventas += l.unitario * l.cantidad; p.gasto += g; p.conCoste = p.conCoste || !!c; prods.set(l.nombre, p);
@@ -96,7 +99,7 @@
     $('#pn-kpis').innerHTML =
       k('pk-hero', 'Ventas totales', eurK(total), `Local ${euros(ventas)} · Uber ${euros(dPlat.uber.ventas)} · Glovo ${euros(dPlat.glovo.ventas)}`,
         total ? `<div class="pk-barra"><i style="width:${pct(ventas, total)}%"></i><i class="u" style="width:${pct(dPlat.uber.ventas, total)}%"></i><i class="d" style="width:${pct(dPlat.glovo.ventas, total)}%"></i></div>` : '') +
-      k('pk-coste ' + nivel, 'Gasto en producto', euros(gasto), base ? `<em>${String(fc).replace('.', ',')} %</em> de lo vendido sin IVA${cobertura < 100 ? ` · ${cobertura} % con escandallo` : ''}` : 'Sin ventas en sala ni web',
+      k('pk-coste ' + nivel, 'Gasto en producto', euros(gasto), base ? `<em>${String(fc).replace('.', ',')} %</em> de lo vendido sin IVA${estimado ? ` · ${euros(estimado)} estimado al ${PCT_SIN} %` : ''}` : 'Sin ventas en sala ni web',
         base ? `<div class="pk-medidor"><i style="width:${Math.min(100, fc * 2)}%"></i><u style="left:60%" title="30 %"></u></div>` : '') +
       k('', 'Margen bruto', euros(margen), base ? `${String(pct(margen, base)).replace('.', ',')} % sobre ventas sin IVA` : '') +
       k('', 'Tickets', tickets, tickets ? `Ticket medio ${euros(Math.round(ventas / tickets))}` : '') +
@@ -157,11 +160,11 @@
     $('#pn-top').innerHTML = top.length ? `<thead><tr><th>Producto</th><th class="num">Uds.</th><th class="num">Ventas</th><th class="num">Coste</th><th class="num">Margen</th><th style="width:28%"></th></tr></thead><tbody>` +
       top.map(p => { const m = p.ventas - p.gasto; const mp = pct(m, p.ventas);
         return `<tr><td><b>${esc(p.nombre)}</b>${p.conCoste ? '' : ' <span class="tag gris">sin escandallo</span>'}</td><td class="num">${p.uds}</td><td class="num">${euros(p.ventas)}</td>
-          <td class="num">${p.conCoste ? euros(p.gasto) : '—'}</td><td class="num">${p.conCoste ? `<span class="tag ${mp >= 70 ? 'verde' : mp >= 62 ? '' : 'rojo'}">${String(mp).replace('.', ',')} %</span>` : '—'}</td>
+          <td class="num">${p.conCoste ? '' : '≈ '}${euros(p.gasto)}</td><td class="num">${p.conCoste ? `<span class="tag ${mp >= 70 ? 'verde' : mp >= 62 ? '' : 'rojo'}">${String(mp).replace('.', ',')} %</span>` : `<span class="tag gris">≈ ${String(mp).replace('.', ',')} %</span>`}</td>
           <td><div class="mini-barra"><i style="width:${p.ventas * 100 / maxP}%"></i></div></td></tr>`; }).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Todavía no hay productos vendidos en este periodo.</td></tr></tbody>';
     $('#pn-sincoste').hidden = !sinCoste;
-    $('#pn-sincoste').innerHTML = `Hay <b>${euros(sinCoste)}</b> vendidos en productos sin coste (bebidas, postres, combos…). Pónselo en <a href="#carta">Carta y productos</a> y el gasto saldrá completo.`;
+    $('#pn-sincoste').innerHTML = `Hay <b>${euros(sinCoste)}</b> vendidos en productos sin escandallo (bebidas, combos, productos nuevos…). Su coste se <b>estima al ${PCT_SIN} %</b> de la venta sin IVA (${euros(estimado)}); se cambia en Delivery → Ajustes. Para que sea exacto, pon el coste en <a href="#carta">Carta y productos</a>.`;
 
     // ── Delivery: resumen del agente ──
     const ultimo = resumenes[0] ? resumenes[0].fecha : null;
