@@ -240,6 +240,13 @@
     async guardarCostes(local, costes) { const t = lee('op-demo-costes', {}); t[local] = t[local] || {};
       costes.forEach(c => { if (c.coste == null) delete t[local][c.producto]; else t[local][c.producto] = { producto: c.producto, coste: c.coste, fuente: c.fuente }; });
       guarda('op-demo-costes', t); return costes.length; },
+    async analisisDiario(local, desde, hasta) { const cs = lee('op-demo-costes', {})[local] || {}; const m = {};
+      lee(K.tickets, []).filter(t => t.local === local).forEach(t => { const z = new Date(t.fecha); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); const f = z.toISOString().slice(0, 10); if (f < desde || f >= hasta) return;
+        const r = m[f] = m[f] || { fecha: f, tpv_n: 0, tpv_total: 0, tpv_base: 0, tpv_web: 0, coste_real: 0, venta_con: 0, venta_sin: 0, la_n: 0, la_total: 0 };
+        r.tpv_n++; r.tpv_total += t.total; r.tpv_base += (t.desglose_iva || []).reduce((a, x) => a + x.base, 0); if (!t.cuenta_id) r.tpv_web += t.total;
+        (t.lineas || []).forEach(l => { const v = l.unitario * l.cantidad; const c = cs[l.producto]; if (c) { r.coste_real += c.coste * l.cantidad; r.venta_con += v; } else r.venta_sin += v; }); });
+      return Object.values(m).sort((a, b) => a.fecha.localeCompare(b.fecha)); },
+    async guardarLastappDia() { return { ventas: 0, productos: 0 }; },
     async escandallosDetalle() { const L = (n, c, q, u, cu) => ({ tipo: 'ingrediente', nombre: n, cantidad: q, unidad: u, coste_unidad: cu, coste: Math.round(q * cu * 100) });
       return [{ nombre: 'Don Brasa', categoria: 'Burritos', coste: 308, rinde: 1, precios: { local: 11.9, delivery: 13.9 }, lineas: [L('Tortilla 30 cm', 0, 1, 'ud', 0.32), L('Ternera brasa', 0, 0.12, 'kg', 14.5), L('Arroz', 0, 0.08, 'kg', 1.6), L('Frijoles', 0, 0.06, 'kg', 2.2), L('Queso', 0, 0.03, 'kg', 7.9)] },
         { nombre: 'Black Chancho', categoria: 'Burritos', coste: 169, rinde: 1, precios: { local: 10.9 }, lineas: [L('Tortilla 30 cm', 0, 1, 'ud', 0.32), L('Cerdo', 0, 0.12, 'kg', 7.4), L('Arroz', 0, 0.08, 'kg', 1.6)] },
@@ -769,6 +776,8 @@
     async guardarCostes(local, costes) { return ok(await cliente().rpc('guardar_costes', { p_local: local, p_costes: costes })); },
     async costesEscandallo() { return ok(await cliente().rpc('costes_escandallo')); },
     async escandallosDetalle() { return ok(await cliente().rpc('escandallos_detalle')); },
+    async analisisDiario(local, desde, hasta) { return ok(await cliente().rpc('analisis_diario', { p_local: local, p_desde: desde, p_hasta: hasta })) || []; },
+    async guardarLastappDia(local, fecha, ventas, productos) { return ok(await cliente().rpc('guardar_lastapp_dia', { p_local: local, p_fecha: fecha, p_ventas: ventas, p_productos: productos })); },
     async pedidosEntre(local, desde, hasta) { return ok(await cliente().from('pedidos').select('*').eq('local', local).gte('creado', desde).lt('creado', hasta).order('creado')); },
     async cuentasEntre(local, desde, hasta) { return ok(await cliente().from('cuentas').select('*').eq('local', local).gte('abierta', desde).lt('abierta', hasta).order('abierta')); },
     async ventasImportadasEntre(local, desde, hasta) { return ok(await cliente().from('ventas_importadas').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('fecha')); },

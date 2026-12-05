@@ -70,6 +70,13 @@
       pasos: [['#pd-canal', 'Canal', 'Web, sala, QR…'], ['#pd-estado', 'Estado', 'Nuevo, preparando, listo, entregado, cancelado.'], ['#pd-kpis', 'Totales', 'Cuántos pedidos y cuánto suman.'], ['#pd-lista', 'Lista', 'Toca uno para ver lo que lleva.']],
       faq: [['Un pedido web no aparece en cocina', 'Mira su estado aquí y en Comandas. Si está «nuevo», cocina aún no lo ha aceptado.']],
     },
+    analisis: {
+      titulo: 'Análisis y costes',
+      que: 'Cuánto se vende, cuánto se gasta en producto y cuánto queda, por meses y por días, sumando el local, Uber y Glovo. Todo sin IVA.',
+      como: ['<b>Por meses</b> enseña el último año; toca un mes y verás sus días.', 'La segunda gráfica es el % de coste: la línea marca el objetivo del 30 %.', 'Lo <b>rayado</b> es coste estimado, no real. Se arregla poniendo costes en Escandallos.'],
+      pasos: [['#an-kpis', 'Resumen', 'Ventas sin IVA, gasto en producto, margen, comisiones de delivery, lo que te queda y cuánto del coste es real.'], ['#an-ventas', 'Ventas por canal', 'Cada barra es un mes o un día, repartido en Local, Uber y Glovo.'], ['#an-fc', '% de coste', 'Por debajo de la línea del 30 % es sano.'], ['#an-canales', 'Qué deja cada canal', 'Ventas menos producto y comisiones.'], ['#an-ver-tabla', 'Tabla', 'Los mismos datos en números.']],
+      faq: [['¿Por qué sin IVA?', 'El IVA no es tuyo. El coste de producto siempre se compara con la venta sin IVA.'], ['Sale mucho «estimado»', 'Faltan costes en Escandallos, o ese día no hay detalle de productos (Last App o delivery).'], ['Faltan días', 'Uber, Glovo y Last App los trae el agente cada mañana con el día anterior.']],
+    },
     recomendaciones: {
       titulo: 'Recomendaciones',
       que: 'Lo que conviene mejorar en cada local, sacado de sus propios datos y comparado con lo que funciona en hostelería.',
