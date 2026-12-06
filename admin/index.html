@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="admin.css?v=202612060046">
-<link rel="stylesheet" href="/pedir/estilo.css?v=202612060046">
+<link rel="stylesheet" href="admin.css?v=202612060128">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612060128">
 </head>
 <body>
 
@@ -286,6 +286,10 @@
     <div class="pks" id="dl-kpis"></div>
     <div class="panel dl-claves"><h2>Lo importante</h2><ul id="dl-claves"></ul></div>
     <div class="dl-plats" id="dl-plats"></div>
+    <div class="panel dm-cab"><div class="panel-cab"><h2>Uber y Glovo, mes a mes</h2><div class="periodo" id="dm-meses"></div></div>
+      <p class="nota">Lo que las plataformas sólo dan por mes: embudo, anuncios y su retorno real, clientes nuevos y los que repiten, errores, reseñas y promociones. Juntas y por separado.</p></div>
+    <div id="dm-cont"></div>
+    <div class="panel"><h2>A qué hora entran los pedidos</h2><p class="nota">Del periodo elegido arriba, con los pedidos uno a uno de Uber y Glovo.</p><div id="dm-horas"></div></div>
     <div class="panel dl-rent-panel">
       <div class="panel-cab"><h2>Rentabilidad real: lo que os queda</h2><button class="b b-mini" type="button" id="dl-ajustes">Ajustes: comisiones y envases</button></div>
       <p class="nota" style="margin-top:0">Ventas sin IVA, menos comisión, anuncios y promos, coste del producto (escandallo) y envases. Es lo que de verdad deja cada plataforma.</p>
@@ -413,7 +417,8 @@
         <button class="b b-mini" type="button" data-rcdias="56">Últimos 56 días</button>
       </div>
     </header>
-    <p class="aviso" id="rc-error" role="alert" hidden></p>
+    <p class="aviso" id="rcm-error" role="alert" hidden></p>
+    <div id="rc-agente"></div>
     <div class="pestanas rc-filtros" role="tablist">
       <button type="button" data-rcfiltro="" class="activa">Todas <em></em></button>
       <button type="button" data-rcfiltro="alta">Urgente <em></em></button>
@@ -422,7 +427,7 @@
       <button type="button" data-rcfiltro="bien">Va bien <em></em></button>
     </div>
     <div id="rc-cuerpo"></div>
-    <p class="nota rc-pie">Las referencias (food cost 28–32 %, 7 de cada 10 tickets con bebida, incidencias de delivery por debajo del 3–4 %, Google 4,5 o más…) son las habituales del sector para un local de comida rápida de calidad: sirven de guía, no sustituyen tu criterio.</p>
+    <p class="nota rc-pie">Las referencias (food cost 28–32 %, 7 de cada 10 tickets con bebida, incidencias de delivery por debajo del 3–4 %, Google 4,5 o más, retorno mínimo de anuncios según vuestro margen…) son las habituales del sector para un local de comida rápida de calidad, y las ideas de precio y carta vienen de estudios de ingeniería de menús y psicología del consumo: sirven de guía, no sustituyen tu criterio.</p>
   </section>
 
   <!-- ══ ESCANDALLOS ══ -->
@@ -988,33 +993,34 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612060046"></script>
-<script src="/pedir/acceso.js?v=202612060046"></script>
-<script src="/pedir/plano.js?v=202612060046"></script>
+<script src="/pedir/api.js?v=202612060128"></script>
+<script src="/pedir/acceso.js?v=202612060128"></script>
+<script src="/pedir/plano.js?v=202612060128"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612060046"></script>
-<script src="/pedir/factura.js?v=202612060046"></script>
-<script src="sec-plano.js?v=202612060046"></script>
-<script src="gestoria.js?v=202612060046"></script>
-<script src="sec-resumen.js?v=202612060046"></script>
-<script src="sec-facturas.js?v=202612060046"></script>
-<script src="sec-carta.js?v=202612060046"></script>
-<script src="sec-escandallos.js?v=202612060046"></script>
-<script src="sec-recomendaciones.js?v=202612060046"></script>
-<script src="sec-analisis.js?v=202612060046"></script>
-<script src="sec-local.js?v=202612060046"></script>
-<script src="sec-pedidos.js?v=202612060046"></script>
-<script src="sec-reservas.js?v=202612060046"></script>
-<script src="sec-clientes.js?v=202612060046"></script>
-<script src="sec-control.js?v=202612060046"></script>
-<script src="sec-panel.js?v=202612060046"></script>
-<script src="sec-delivery.js?v=202612060046"></script>
-<script src="sec-promos.js?v=202612060046"></script>
-<script src="sec-informes.js?v=202612060046"></script>
-<script src="sec-resenas.js?v=202612060046"></script>
-<script src="sec-equipo.js?v=202612060046"></script>
-<script src="admin.js?v=202612060046"></script>
-<script src="/pedir/guia.js?v=202612060046"></script>
+<script src="/pedir/ticket.js?v=202612060128"></script>
+<script src="/pedir/factura.js?v=202612060128"></script>
+<script src="sec-plano.js?v=202612060128"></script>
+<script src="gestoria.js?v=202612060128"></script>
+<script src="sec-resumen.js?v=202612060128"></script>
+<script src="sec-facturas.js?v=202612060128"></script>
+<script src="sec-carta.js?v=202612060128"></script>
+<script src="sec-escandallos.js?v=202612060128"></script>
+<script src="sec-recomendaciones.js?v=202612060128"></script>
+<script src="sec-analisis.js?v=202612060128"></script>
+<script src="sec-local.js?v=202612060128"></script>
+<script src="sec-pedidos.js?v=202612060128"></script>
+<script src="sec-reservas.js?v=202612060128"></script>
+<script src="sec-clientes.js?v=202612060128"></script>
+<script src="sec-control.js?v=202612060128"></script>
+<script src="sec-panel.js?v=202612060128"></script>
+<script src="sec-delivery-mes.js?v=202612060128"></script>
+<script src="sec-delivery.js?v=202612060128"></script>
+<script src="sec-promos.js?v=202612060128"></script>
+<script src="sec-informes.js?v=202612060128"></script>
+<script src="sec-resenas.js?v=202612060128"></script>
+<script src="sec-equipo.js?v=202612060128"></script>
+<script src="admin.js?v=202612060128"></script>
+<script src="/pedir/guia.js?v=202612060128"></script>
 </body>
 </html>
 

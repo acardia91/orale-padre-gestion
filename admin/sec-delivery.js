@@ -19,7 +19,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const iso = d => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 10); };
   const LOCS = { 'san-luis': 'San Luis', remedios: 'Los Remedios', 'sevilla-este': 'Sevilla Este', tomares: 'Tomares' };
-  const PLAT = { uber: ['Uber Eats', '#06C167'], glovo: ['Glovo', '#FFC244'] };
+  const PLAT = { uber: ['Uber Eats', 'var(--uber)'], glovo: ['Glovo', 'var(--glovo)'] };
   let rango = '7', filtroLocal = '', filas = [], resumenes = [], previas = [], LOCALES = [];
   /* ── Rentabilidad real: ajustes y coste de cada producto (escandallo) por nombre ── */
   const AJ_DEF = { uber: { comision_pct: 30, envase_eur: 0.5 }, glovo: { comision_pct: 30, envase_eur: 0.5 }, web: { envase_eur: 0.5 }, tarjeta_pct: 0, coste_pct_sin_detalle: 30, margen_objetivo_pct: 25 };
@@ -66,16 +66,18 @@
     const fs = filas.filter(r => !filtroLocal || r.local === filtroLocal);
     try { analisis(fs, previas.filter(r => !filtroLocal || r.local === filtroLocal)); } catch (e) { console.warn(e); }
     try { rentabilidad(fs); } catch (e) { console.warn(e); }
+    if (window.OP.deliveryMes) window.OP.deliveryMes.pinta(fs, filtroLocal, AJ).catch(e => console.warn(e));
     const s = (arr, k) => arr.reduce((a, r) => a + (r[k] || 0), 0);
     const ventas = s(fs, 'ventas'), pedidos = s(fs, 'pedidos'), neto = s(fs, 'neto'), comision = s(fs, 'comision'), anuncios = s(fs, 'anuncios'), promos = s(fs, 'promociones');
+    const conNeto = fs.filter(r => r.neto != null), ventasConNeto = s(conNeto, 'ventas'); const gastos = comision + anuncios + promos;
     const conVal = fs.filter(r => r.valoracion != null && r.valoracion_tipo !== 'porcentaje');
     const k = (cls, t, v, sub) => `<div class="pk ${cls}"><small>${t}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
     $('#dl-kpis').innerHTML =
       k('pk-hero', 'Ventas delivery', euros(ventas), `${pedidos} pedidos · ticket medio ${pedidos ? euros(Math.round(ventas / pedidos)) : '—'}`) +
-      k('', 'Lo que cobráis (neto)', neto ? euros(neto) : '—', ventas && neto ? `${Math.round(neto * 100 / ventas)} % de las ventas` : '') +
-      k('', 'Comisión + anuncios + promos', euros(comision + anuncios + promos), ventas ? `${Math.round((comision + anuncios + promos) * 100 / ventas)} % de las ventas` : '') +
+      k('', 'Lo que cobráis (neto)', neto ? euros(neto) : '—', ventasConNeto && neto ? `${Math.round(neto * 100 / ventasConNeto)} % de las ventas${conNeto.length < fs.length ? ' con neto (' + conNeto.length + ' de ' + fs.length + ' días)' : ''}` : '') +
+      k('', 'Comisión + anuncios + promos', gastos ? euros(gastos) : '—', gastos && ventas ? `${Math.round(gastos * 100 / ventas)} % de las ventas` : 'el agente no lo ha traído') +
       k('', 'Cancelados / errores', `${s(fs, 'cancelados')} / ${s(fs, 'errores')}`, pedidos ? `${(((s(fs, 'cancelados') + s(fs, 'errores')) * 100) / pedidos).toFixed(1).replace('.', ',')} % de los pedidos` : '') +
-      k('', 'Valoración media', conVal.length ? (conVal.reduce((a, r) => a + +r.valoracion, 0) / conVal.length).toFixed(2).replace('.', ',') + ' ★' : '—', 'Uber (estrellas)');
+      k('', 'Valoración media', conVal.length ? (conVal.reduce((a, r) => a + +r.valoracion, 0) / conVal.length).toFixed(2).replace('.', ',') + ' ★' : '—', 'sólo Uber (estrellas); Glovo da %');
 
     // Por local y plataforma
     const grupos = {};
@@ -227,12 +229,12 @@
 
     // Uber vs Glovo
     $('#dl-plats').innerHTML = Object.keys(PLAT).map(p => {
-      const a = porPlat(p), b = antPlat(p); const v = s(a, 'ventas'), n = s(a, 'pedidos'), neto = s(a, 'neto'), com = s(a, 'comision'), ads = s(a, 'anuncios'), pro = s(a, 'promociones');
+      const a = porPlat(p), b = antPlat(p); const v = s(a, 'ventas'), n = s(a, 'pedidos'), neto = s(a, 'neto'), vNeto = s(a.filter(r => r.neto != null), 'ventas'), com = s(a, 'comision'), ads = s(a, 'anuncios'), pro = s(a, 'promociones');
       const vals = a.filter(r => r.valoracion != null).map(r => +r.valoracion); const vm = vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : null;
       const fila = (t, x, sub) => `<div><small>${t}</small><b>${x}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
       return `<article class="dl-plat" style="--c:${PLAT[p][1]}"><header><span class="plat" style="--c:${PLAT[p][1]}">${PLAT[p][0]}</span></header>
         <div class="dl-pgrid">${fila('Ventas', euros(v), dlt(v, s(b, 'ventas')) + ' vs antes')}${fila('Pedidos', n, dlt(n, s(b, 'pedidos')))}
-        ${fila('Ticket medio', n ? euros(Math.round(v / n)) : '—')}${fila('Os queda (neto)', neto ? euros(neto) : '—', neto ? num(pc(neto, v)) + ' de las ventas' : 'el agente no lo trae')}
+        ${fila('Ticket medio', n ? euros(Math.round(v / n)) : '—')}${fila('Os queda (neto)', neto ? euros(neto) : '—', neto ? num(pc(neto, vNeto)) + ' de las ventas' + (p === 'glovo' ? ' (sin la comisión, que se factura aparte)' : '') : 'el agente no lo trae')}
         ${fila('Comisión', com ? euros(com) : '—', com ? num(pc(com, v)) : '')}${fila('Anuncios + promos', ads + pro ? euros(ads + pro) : '—', ads + pro ? num(pc(ads + pro, v)) + ' de las ventas' : '')}
         ${fila('Cancelados / errores', `${s(a, 'cancelados')} / ${s(a, 'errores')}`, n ? num(pc(s(a, 'cancelados') + s(a, 'errores'), n)) : '')}
         ${fila('Valoración', vm == null ? '—' : p === 'glovo' ? Math.round(vm) + '%' : vm.toFixed(2).replace('.', ',') + ' ★')}</div></article>`;
@@ -285,7 +287,7 @@
     if (vT && vA) c.push(`Ventas de delivery ${vT >= vA ? 'suben' : 'bajan'} un <b>${Math.abs(Math.round((vT - vA) * 100 / vA))}%</b> frente al periodo anterior (${euros(vT)} vs ${euros(vA)}).`);
     const u = porPlat('uber'), g = porPlat('glovo');
     if (s(u, 'ventas') && s(g, 'ventas')) c.push(`Uber pesa el <b>${Math.round(s(u, 'ventas') * 100 / vT)}%</b> de las ventas y Glovo el <b>${Math.round(s(g, 'ventas') * 100 / vT)}%</b>.`);
-    if (s(u, 'neto') && s(g, 'neto')) c.push(`De cada 100 € os quedan <b>${Math.round(s(u, 'neto') * 100 / s(u, 'ventas'))} €</b> en Uber y <b>${Math.round(s(g, 'neto') * 100 / s(g, 'ventas'))} €</b> en Glovo.`);
+    const nU = u.filter(r => r.neto != null); if (s(nU, 'neto')) c.push(`De cada 100 € vendidos en Uber os quedan <b>${Math.round(s(nU, 'neto') * 100 / s(nU, 'ventas'))} €</b> (ya descontados tasa, promos y anuncios). En Glovo la comisión llega aparte, en factura.`);
     if (med[mejor]) c.push(`El mejor día es el <b>${['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][mejor]}</b> (${euros(Math.round(med[mejor]))} de media).`);
     const locs = [...new Set(fs.map(r => r.local))].map(l => ({ l, v: s(fs.filter(r => r.local === l), 'ventas'), a: s(ant.filter(r => r.local === l), 'ventas') })).filter(x => x.a);
     const peor = locs.sort((a, b) => (a.v - a.a) / a.a - (b.v - b.a) / b.a)[0];
@@ -323,6 +325,39 @@
 
   // Para el agente: OP.volcarDelivery({filas, resumenes}) desde la consola de esta página.
   window.OP.volcarDelivery = async datos => { const r = await api.guardarDelivery(datos.filas || [], datos.resumenes || [], datos.fuente || 'agente'); await cargar(); return r; };
+  // Para el agente (día 1–3 de cada mes): OP.volcarDeliveryMes([{mes:'2026-11-01', local:'remedios'|'general', plataforma:'uber'|'glovo', datos:{…en euros…}}])
+  window.OP.volcarDeliveryMes = async filas => { const n = await api.guardarDeliveryMensual(filas || [], 'agente'); await cargar(); return n; };
+  // Para el agente analista: OP.guardarInforme('AAAA-MM-DD', {resumen, destacados:[], recomendaciones:[], efemerides:[]})
+  window.OP.guardarInforme = async (fecha, datos) => { await api.guardarInforme(fecha, datos, 'agente'); return 'ok'; };
+  // Para el agente analista: todo lo que hace falta para cruzar, en una llamada (sólo lectura).
+  window.OP.datosParaAnalisis = async (desde, hasta) => {
+    const [deliv, mes, res, inf] = await Promise.all([api.deliveryEntre(desde, hasta), api.deliveryMensual((d => { d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('sv-SE'); })(new Date(desde + 'T12:00')), hasta).catch(() => []),
+      api.resumenesDelivery(desde, hasta).catch(() => []), api.informesDiarios(desde, hasta).catch(() => [])]);
+    const locs = LOCALES.length ? LOCALES.map(l => l.id) : ['san-luis', 'remedios', 'sevilla-este', 'tomares'];
+    const d0 = new Date(desde + 'T00:00').toISOString(), h0 = new Date(new Date(hasta + 'T00:00').getTime() + 86400000).toISOString();
+    const sala = {}; await Promise.all(locs.map(async l => { try {
+      const [ts, im] = await Promise.all([api.ticketsEntre(l, d0, h0).catch(() => []), api.ventasImportadasEntre ? api.ventasImportadasEntre(l, d0, h0).catch(() => []) : []]);
+      const porDia = {}; ts.concat(im.filter(v => v.estado === 'pagada')).forEach(t => { const f = new Date(t.fecha).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }); const o = porDia[f] = porDia[f] || { tickets: 0, ventas_eur: 0 }; o.tickets++; o.ventas_eur = Math.round((o.ventas_eur + t.total / 100) * 100) / 100; });
+      sala[l] = porDia; } catch (e) { sala[l] = { error: String(e.message || e) }; } }));
+    const e = v => v == null ? null : v / 100;
+    return { ajustes: AJ, sala_y_web: sala, delivery_mensual: mes, informes_previos: inf.map(i => ({ fecha: i.fecha, resumen: (i.datos || {}).resumen })), resumenes_delivery: res,
+      delivery: deliv.map(r => ({ fecha: r.fecha, local: r.local, plataforma: r.plataforma, pedidos: r.pedidos, ventas_eur: e(r.ventas), neto_eur: e(r.neto), comision_eur: e(r.comision), anuncios_eur: e(r.anuncios), promociones_eur: e(r.promociones),
+        cancelados: r.cancelados, errores: r.errores, valoracion: r.valoracion, tiempo_prep: r.tiempo_prep, minutos_cerrado: r.minutos_cerrado,
+        productos: ((r.detalle || {}).productos || []).slice(0, 15), pedidos_detalle: ((r.detalle || {}).pedidos || []).map(p => ({ hora: p.hora, sub: p.sub, nuevo: p.nuevo, estado: p.estado, items: (p.items || []).map(i => i.uds + '× ' + i.nombre).join(', ') })) })) };
+  };
+  // Las herramientas del navegador cortan las respuestas largas: esto pinta los datos como texto en la página para leerlos con «get_page_text».
+  // Después, recarga la página para volver al admin normal.
+  window.OP.mostrarDatosAnalisis = async (desde, hasta) => {
+    const d = await window.OP.datosParaAnalisis(desde, hasta); const L = [];
+    L.push('### AJUSTES ' + JSON.stringify(d.ajustes));
+    Object.entries(d.sala_y_web).forEach(([l, x]) => L.push('### SALA_Y_WEB ' + l + ' ' + JSON.stringify(x)));
+    d.delivery_mensual.forEach(m => L.push('### MES ' + m.mes + ' ' + m.local + ' ' + m.plataforma + ' ' + JSON.stringify({ ...m.datos, productos: (m.datos.productos || []).slice(0, 20) })));
+    d.delivery.forEach(r => L.push('### DIA ' + JSON.stringify(r)));
+    d.resumenes_delivery.forEach(r => L.push('### RESUMEN ' + r.fecha + ' ' + r.local + ': ' + r.texto));
+    d.informes_previos.forEach(r => L.push('### INFORME_PREVIO ' + r.fecha + ': ' + (r.resumen || '')));
+    const m = document.querySelector('main') || document.body; m.innerHTML = '<article><h1>Datos para el agente</h1><pre style="white-space:pre-wrap;font-size:11px"></pre></article>';
+    m.querySelector('pre').textContent = L.join('\n'); return L.length + ' líneas';
+  };
 
   window.ADMIN = window.ADMIN || {};
   window.ADMIN.delivery = { todos: true, async init(l, locales) { LOCALES = locales || []; await cargar(); }, mostrar: cargar, abrirAjustes };

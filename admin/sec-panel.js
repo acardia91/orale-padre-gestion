@@ -11,7 +11,7 @@
   const pct = (a, b) => b ? Math.round(a * 1000 / b) / 10 : 0;
   const eurK = c => Math.abs(c) >= 1000000 ? (c / 100000).toFixed(1).replace('.', ',') + ' k€' : euros(c);
   const DELIV_LOCALES = { 'san-luis': 'San Luis', remedios: 'Los Remedios', 'sevilla-este': 'Sevilla Este', tomares: 'Tomares' };
-  let LOCAL, LOCALES = [], rango = 'hoy', PCT_SIN = 30;
+  let LOCAL, LOCALES = [], rango = 'ayer', PCT_SIN = 30, iniciado = false;  // Uber/Glovo y Last App llegan al día siguiente: se abre en «Ayer» (Tomares, con TPV propio, en «Hoy» desde las 13 h)
   // Nombre «limpio» para emparejar productos de Uber/Glovo con la carta: sin tildes, sin «Burro», sin lo que va tras «·» o entre paréntesis.
   const clavePr = t => String(t || '').split('·')[0].replace(/\(.*?\)/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(burro|burrito) /, '');
@@ -59,7 +59,7 @@
     const porLocal = {}; const prods = new Map(); const porHora = {}; const porDia = {}; const metodos = {};
     let ventas = 0, base = 0, gasto = 0, tickets = 0, sinCoste = 0, baseConCoste = 0, imp = 0, sala = 0, web = 0, estimado = 0;
     const unDia = (h - d) <= 86400000 + 3600000;
-    const clave = f => unDia ? new Date(f).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }) : iso(new Date(f));
+    const clave = f => unDia ? new Date(f).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }) : iso(new Date(f));
     datos.forEach(({ id, ts, costes, imp: importadas }) => {
       const L = porLocal[id] = porLocal[id] || { ventas: 0, base: 0, gasto: 0, tickets: 0, delivery: 0, deliveryPedidos: 0, imp: 0, sala: 0, web: 0, uber: 0, glovo: 0, uberPed: 0, glovoPed: 0 };
       ts.forEach(t => {
@@ -81,6 +81,7 @@
         gasto += costeTicket; L.gasto += costeTicket; if (todoConCoste) baseConCoste += b;
       });
       importadas.forEach(v => { imp += v.total; L.imp += v.total; L.ventas += v.total; ventas += v.total; tickets++; L.tickets++; sala += v.total; L.sala += v.total;
+        const mt = v.metodo || 'sin_detalle'; metodos[mt] = (metodos[mt] || 0) + v.total;
         const k = clave(v.fecha); const o = (unDia ? porHora : porDia); o[k] = o[k] || { propio: 0, delivery: 0 }; o[k].propio += v.total; });
     });
     let dVentas = 0, dNeto = 0, dPedidos = 0, dBase = 0, dGasto = 0;
@@ -89,7 +90,7 @@
     const costeDel = (local, nom) => { const m = costesNom[local] || [...Object.values(costesNom)][0]; if (!m) return null; const k = clavePr(nom); if (m.has(k)) return m.get(k);
       for (const [n, c] of m) if (n.length > 5 && (k.startsWith(n + ' ') || n.startsWith(k + ' '))) return c; return null; }; const dPlat = { uber: { ventas: 0, pedidos: 0 }, glovo: { ventas: 0, pedidos: 0 } };
     delivery.forEach(r => {
-      dVentas += r.ventas; dNeto += r.neto ?? 0; dPedidos += r.pedidos;
+      dVentas += r.ventas; if (r.plataforma === 'uber') dNeto += r.neto ?? 0; dPedidos += r.pedidos;   // Glovo: su neto no descuenta la comisión (va en factura)
       dPlat[r.plataforma].ventas += r.ventas; dPlat[r.plataforma].pedidos += r.pedidos;
       const L = porLocal[r.local] = porLocal[r.local] || { ventas: 0, base: 0, gasto: 0, tickets: 0, delivery: 0, deliveryPedidos: 0, imp: 0, sala: 0, web: 0, uber: 0, glovo: 0, uberPed: 0, glovoPed: 0 };
       L.delivery += r.ventas; L.deliveryPedidos += r.pedidos; L[r.plataforma] += r.ventas; L[r.plataforma + 'Ped'] += r.pedidos;
@@ -110,7 +111,7 @@
     const fc = pct(gasto, base);   // % sobre ventas sin IVA de sala, web y delivery (Last App sin detalle no entra)
     const margen = base - gasto;
     const cobertura = base ? Math.round((1 - sinCoste / Math.max(1, ventas - imp)) * 100) : 100;
-    const nivel = fc === 0 ? '' : fc < 28 ? 'bien' : fc < 33 ? 'ojo' : 'mal';
+    const nivel = fc === 0 ? '' : fc <= 30 ? 'bien' : fc <= 33 ? 'ojo' : 'mal';   // mismas referencias que Análisis y Recomendaciones
 
     // ── KPIs ──
     const k = (cls, t, v, s, extra = '') => `<div class="pk ${cls}"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}${extra}</div>`;
@@ -121,7 +122,7 @@
         base ? `<div class="pk-medidor"><i style="width:${Math.min(100, fc * 2)}%"></i><u style="left:60%" title="30 %"></u></div>` : '') +
       k('', 'Margen bruto', euros(margen), base ? `${String(pct(margen, base)).replace('.', ',')} % sobre ventas sin IVA` : '') +
       k('', 'Tickets', tickets, tickets ? `Ticket medio ${euros(Math.round(ventas / tickets))}` : '') +
-      k('', 'Delivery', dPedidos + ' pedidos', delivery.length ? `Uber ${euros(dPlat.uber.ventas)} · Glovo ${euros(dPlat.glovo.ventas)}${dNeto ? ` · neto ${euros(dNeto)}` : ''}` : 'Aún sin datos del agente');
+      k('', 'Delivery', dPedidos + ' pedidos', delivery.length ? `Uber ${euros(dPlat.uber.ventas)} · Glovo ${euros(dPlat.glovo.ventas)}${dNeto ? ` · os queda en Uber ${euros(dNeto)}` : ''}` : 'Aún sin datos del agente');
 
     // ── Por canal: local (sala + web/recogida), Uber y Glovo ──
     const canal = (cls, t, v, n, s) => `<div class="pc ${cls}"><small><i></i>${t}</small><b>${euros(v)}</b><span>${s}</span>${total ? `<em>${Math.round(v * 100 / total)} % del total</em>` : ''}</div>`;
@@ -145,7 +146,7 @@
       || '<p class="nota">Sin ventas en este periodo.</p>';
 
     // ── Cómo se cobra ──
-    const M = { efectivo: ['Efectivo', '#C98A12'], tarjeta: ['Tarjeta', '#2F6A9E'], stripe: ['Online', '#3F7A3A'], invitacion: ['Invitación', '#A89A9D'], mixto: ['Last App', '#7A6A6D'] };
+    const M = { efectivo: ['Efectivo', '#C98A12'], tarjeta: ['Tarjeta', '#2F6A9E'], stripe: ['Online', '#3F7A3A'], invitacion: ['Invitación', '#A89A9D'], mixto: ['Mixto', '#7A6A6D'], sin_detalle: ['Last App (sin detalle)', '#A89A9D'] };
     const filasM = Object.entries(metodos).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
     const sumM = filasM.reduce((s, [, v]) => s + v, 0);
     let acc = 0;
@@ -155,15 +156,15 @@
         : `<path d="M${cx + r * Math.cos(a0)} ${cy + r * Math.sin(a0)} A${r} ${r} 0 ${g} 1 ${cx + r * Math.cos(a1)} ${cy + r * Math.sin(a1)}" fill="none" stroke="${(M[m] || ['', '#999'])[1]}" stroke-width="14"/>`; }).join('');
     $('#pn-cobro').innerHTML = sumM ? `<svg viewBox="0 0 100 100" class="donut">${arcos}<text x="50" y="47" text-anchor="middle">${eurK(sumM)}</text><text x="50" y="60" text-anchor="middle" class="sub">cobrado</text></svg>
       <ul class="leyenda">${filasM.map(([m, v]) => `<li><i style="background:${(M[m] || ['', '#999'])[1]}"></i>${(M[m] || [m])[0]}<b>${euros(v)}</b><span>${Math.round(v * 100 / sumM)} %</span></li>`).join('')}
-      ${dVentas ? `<li><i style="background:#06C167"></i>Uber Eats<b>${euros(dPlat.uber.ventas)}</b><span>${dPlat.uber.pedidos} ped.</span></li><li><i style="background:#FFC244"></i>Glovo<b>${euros(dPlat.glovo.ventas)}</b><span>${dPlat.glovo.pedidos} ped.</span></li>` : ''}</ul>`
+      ${dVentas ? `<li><i style="background:var(--uber)"></i>Uber Eats<b>${euros(dPlat.uber.ventas)}</b><span>${dPlat.uber.pedidos} ped.</span></li><li><i style="background:var(--glovo)"></i>Glovo<b>${euros(dPlat.glovo.ventas)}</b><span>${dPlat.glovo.pedidos} ped.</span></li>` : ''}</ul>`
       : '<p class="nota">Aún no hay cobros en este periodo.</p>';
 
     // ── Por local ──
     const locs = Object.entries(porLocal).filter(([, L]) => L.ventas || L.delivery).sort((a, b) => (b[1].ventas + b[1].delivery) - (a[1].ventas + a[1].delivery));
     const maxL = Math.max(1, ...locs.map(([, L]) => L.ventas + L.delivery));
-    $('#pn-locales').innerHTML = locs.map(([id, L]) => { const f = pct(L.gasto, L.base); const nv = !L.base ? '' : f < 28 ? 'bien' : f < 33 ? 'ojo' : 'mal';
+    $('#pn-locales').innerHTML = locs.map(([id, L]) => { const f = pct(L.gasto, L.base); const nv = !L.base ? '' : f <= 30 ? 'bien' : f <= 33 ? 'ojo' : 'mal';
       return `<div class="pl"><div class="pl-cab"><b>${esc(nombreLocal(id))}</b><span>${euros(L.ventas + L.delivery)}</span></div>
-        <div class="pl-barra"><i style="width:${L.ventas * 100 / maxL}%"></i><i class="u" style="width:${L.uber * 100 / maxL}%"></i><i class="d" style="width:${L.glovo * 100 / maxL}%"></i></div>
+        <div class="pl-barra"><i style="width:${L.ventas * 100 / maxL}%"></i><i class="u" style="width:${L.uber * 100 / maxL}%"></i><i class="g" style="width:${L.glovo * 100 / maxL}%"></i></div>
         <div class="pl-canales"><span><i class="c-local"></i>Local <b>${euros(L.ventas)}</b><small>Sala ${euros(L.sala)} · Web ${euros(L.web)}</small></span>
           <span><i class="c-uber"></i>Uber <b>${euros(L.uber)}</b><small>${L.uberPed} pedidos</small></span>
           <span><i class="c-glovo"></i>Glovo <b>${euros(L.glovo)}</b><small>${L.glovoPed} pedidos</small></span></div>
@@ -177,7 +178,7 @@
     const maxP = Math.max(1, ...top.map(p => p.ventas));
     $('#pn-top').innerHTML = top.length ? `<thead><tr><th>Producto</th><th class="num">Uds.</th><th class="num">Ventas</th><th class="num">Coste</th><th class="num">Margen</th><th style="width:28%"></th></tr></thead><tbody>` +
       top.map(p => { const m = p.ventas - p.gasto; const mp = pct(m, p.ventas);
-        return `<tr><td><b>${esc(p.nombre)}</b>${[...(p.canales || [])].map(c => ` <span class="tag ${c === 'uber' ? 'verde' : c === 'glovo' ? '' : 'gris'}">${({ sala: 'Sala', web: 'Web', uber: 'Uber', glovo: 'Glovo' })[c] || c}</span>`).join('')}${p.conCoste ? '' : ' <span class="tag gris">sin escandallo</span>'}</td><td class="num">${p.uds}</td><td class="num">${euros(p.ventas)}</td>
+        return `<tr><td><b>${esc(p.nombre)}</b>${[...(p.canales || [])].map(c => ` <span class="tag ${c === 'uber' ? 'uber' : c === 'glovo' ? 'glovo' : 'gris'}">${({ sala: 'Sala', web: 'Web', uber: 'Uber', glovo: 'Glovo' })[c] || c}</span>`).join('')}${p.conCoste ? '' : ' <span class="tag gris">sin escandallo</span>'}</td><td class="num">${p.uds}</td><td class="num">${euros(p.ventas)}</td>
           <td class="num">${p.conCoste ? '' : '≈ '}${euros(p.gasto)}</td><td class="num">${p.conCoste ? `<span class="tag ${mp >= 70 ? 'verde' : mp >= 62 ? '' : 'rojo'}">${String(mp).replace('.', ',')} %</span>` : `<span class="tag gris">≈ ${String(mp).replace('.', ',')} %</span>`}</td>
           <td><div class="mini-barra"><i style="width:${p.ventas * 100 / maxP}%"></i></div></td></tr>`; }).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Todavía no hay productos vendidos en este periodo.</td></tr></tbody>';
@@ -213,12 +214,24 @@
       if (malas) pon('rojo', `${n}${malas} ${malas === 1 ? 'reseña mala' : 'reseñas malas'} sin resolver (últimos 30 días).`, 'Responder', ir('resenas'));
       if (loc && loc.acepta_pedidos === false) pon('ambar', `${n}pedidos online en pausa: la web no acepta pedidos para recoger.`, 'Activar', ir('local'), '#l-acepta');
       if (ag && ag.size) pon('azul', `${n}${ag.size} ${ag.size === 1 ? 'producto agotado' : 'productos agotados'} ahora mismo.`, 'Ver carta', ir('carta'));
+      // Last App (salas sin TPV propio): lo vuelca el agente de las 10:50 con el día anterior.
+      if (id !== 'tomares') try {
+        const ayer0 = new Date(); ayer0.setDate(ayer0.getDate() - 1); ayer0.setHours(0, 0, 0, 0);
+        const va = await api.ventasImportadasEntre(id, new Date(Date.now() - 6 * 86400000).toISOString(), new Date().toISOString());
+        if (new Date().getHours() >= 12 && !(va || []).some(v => new Date(v.fecha) >= ayer0))
+          pon('ambar', `${n}Last App sin volcar: no están las ventas de sala de ayer.`, 'Ver ventas', ir('resumen'));
+      } catch (e) {}
     }));
     try {
       const res = await api.resumenesDelivery(iso(new Date(Date.now() - 20 * 86400000)), hoy);
       const ult = (res || []).map(r => r.fecha).sort().pop();
       const ayer = iso(new Date(Date.now() - 86400000));
       if (!ult || ult < ayer) pon('ambar', `Uber y Glovo: sin datos ${ult ? 'desde el ' + new Date(ult + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' }) : 'todavía'}. El agente de las 10:30 necesita la sesión de este admin abierta en Chrome.`, 'Ver delivery', '#delivery');
+    } catch (e) {}
+    try {
+      const inf = await api.informesDiarios(hoy, hoy);
+      if (inf && inf[0] && inf[0].datos) { const r = (inf[0].datos.recomendaciones || []).length;
+        pon('azul', `El agente de hoy ha dejado ${r} ${r === 1 ? 'recomendación' : 'recomendaciones'}${inf[0].datos.resumen ? ': ' + String(inf[0].datos.resumen).slice(0, 110) + (String(inf[0].datos.resumen).length > 110 ? '…' : '') : '.'}`, 'Ver', '#recomendaciones'); }
     } catch (e) {}
     const orden = { rojo: 0, ambar: 1, azul: 2 }; L.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
     const ICO = { rojo: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>', ambar: '<path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 8v4M12 16h.01"/>', azul: '<path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 16v-4M12 8h.01"/>' };
@@ -233,5 +246,5 @@
     if (h.startsWith('?')) { e.preventDefault(); const loc = new URLSearchParams(h.split('#')[0]).get('local'); try { localStorage.setItem('op-admin-local', loc); } catch (ex) {} const q = new URLSearchParams(location.search); q.set('local', loc); location.href = location.pathname + '?' + q + '#' + h.split('#')[1]; }
   });
 
-  window.ADMIN.panel = { todos: true, async init(l, locales) { LOCAL = l; LOCALES = locales || []; avisos(); await cargar(); }, mostrar() { avisos(); return cargar(); } };
+  window.ADMIN.panel = { todos: true, async init(l, locales) { LOCAL = l; LOCALES = locales || []; if (!iniciado) { iniciado = true; rango = l === 'tomares' && new Date().getHours() >= 13 ? 'hoy' : 'ayer'; } avisos(); await cargar(); }, mostrar() { avisos(); return cargar(); } };
 })();

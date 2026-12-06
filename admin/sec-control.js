@@ -30,14 +30,14 @@
     const imp = a => n(a).reduce((s, x) => s + (x.importe || 0), 0);
     // Señal de alarma típica: anular o quitar después de imprimir la pre-cuenta.
     const trasPre = lista.filter(x => ['linea_anulada', 'cuenta_anulada'].includes(x.accion) && x.detalle && x.detalle.precuenta_impresa).length;
-    const desc = cierres.reduce((s, c) => s + c.descuadre, 0);
+    const falta = cierres.reduce((s, c) => s + Math.min(0, c.descuadre || 0), 0), sobra = cierres.reduce((s, c) => s + Math.max(0, c.descuadre || 0), 0);
     const k = (t, v, s, cl) => `<div class="kpi ${cl || ''}"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
     $('#ct-kpis').innerHTML =
       k('Productos quitados', n('linea_anulada').length, euros(imp('linea_anulada'))) +
       k('Cuentas anuladas', n('cuenta_anulada').length, euros(imp('cuenta_anulada'))) +
       k('Quitado tras pre-cuenta', trasPre, trasPre ? 'revisar: patrón de fraude típico' : 'ninguno') +
       k('Claves fallidas', n('pin_fallido').length) +
-      k('Cierres de caja', cierres.length, cierres.length ? 'descuadre total ' + euros(desc) : '');
+      k('Cierres de caja', cierres.length, cierres.length ? `faltan ${euros(-falta)} · sobran ${euros(sobra)}` : '', falta < -2000 ? 'alerta' : '');
     const tipo = $('#ct-tipo').value; const varios = LOCAL === '*';
     const filas = lista.filter(x => !tipo || x.accion === tipo);
     $('#ct-lista').innerHTML = `<thead><tr><th>Cuándo</th>${varios ? '<th>Local</th>' : ''}<th>Qué</th><th>Detalle</th><th class="num">Importe</th><th>Quién</th><th>Autoriza</th><th>Motivo</th></tr></thead><tbody>` +

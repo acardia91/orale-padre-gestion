@@ -34,11 +34,15 @@
         api.ventasImportadasEntre ? api.ventasImportadasEntre(id, d, h) : [], api.productosImportados ? api.productosImportados(id, d, h) : []]);
       const importadas = imp.filter(v => v.estado === 'pagada').map(v => ({
         id: 'imp-' + v.id, local: id, origen: 'lastapp', serie: 'Last App', numero: v.referencia, fecha: v.fecha, total: v.total,
-        desglose_iva: [{ tipo: 10, base: v.base, cuota: v.cuota }], metodo: v.metodo || 'mixto', lineas: [], descuento: 0 }));
+        desglose_iva: [{ tipo: 10, base: v.base, cuota: v.cuota }], metodo: v.metodo || 'sin_detalle', lineas: [], descuento: 0 }));
       return { ts: ts.map(t => ({ ...t, local: id })).concat(importadas), ps, cs, pimp };
     }));
     tickets = res.flatMap(r => r.ts).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
-    prodImp = res.flatMap(r => r.pimp); cuentasR = res.flatMap(r => r.cs);
+    // Un tramo importado de varios días (p. ej. el CSV del mes) se reparte por días: sólo cuenta la parte que cae dentro del periodo elegido.
+    const dIni = iso(desde), dFin = iso(hasta), diasEntre = (a, b) => Math.max(0, (new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000);
+    prodImp = res.flatMap(r => r.pimp).map(p => { const largo = diasEntre(p.desde, p.hasta) || 1, dentro = diasEntre(p.desde > dIni ? p.desde : dIni, p.hasta < dFin ? p.hasta : dFin), f = Math.min(1, dentro / largo);
+      return f >= 1 ? p : { ...p, unidades: Math.round(p.unidades * f), importe: Math.round(p.importe * f), prorrateado: true }; }).filter(p => p.unidades > 0 || p.importe > 0);
+    cuentasR = res.flatMap(r => r.cs);
     // Productos de Uber y Glovo (pedido a pedido) del mismo periodo, sólo para «Lo más vendido».
     try { const dv = await api.deliveryEntre(iso(desde), iso(ult)); delivProd = dv.filter(r => ids.includes(r.local)).flatMap(r => ((r.detalle && r.detalle.productos) || []).map(x => ({ ...x, plataforma: r.plataforma }))); } catch (e) { delivProd = []; }
     pintaKpis(); pintaLocales(); pintaHoras(); pintaTop(); pintaFacturas(); pintaAnul(res.flatMap(r => r.ps), res.flatMap(r => r.cs));
