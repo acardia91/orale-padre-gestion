@@ -234,6 +234,11 @@
         const r = { fecha: x.fecha, local: x.local || 'general', texto: x.texto, alertas: x.alertas || null }; if (i >= 0) rs[i] = r; else rs.push(r); });
       guarda('op-demo-delivery-res', rs); return { filas: (filas || []).length, resumenes: (resumenes || []).length };
     },
+    async deliveryMensual(desde, hasta) { return lee('op-demo-delivery-mes', []).filter(r => r.mes >= desde && r.mes <= hasta); },
+    async informesDiarios(desde, hasta) { return lee('op-demo-informes', []).filter(r => r.fecha >= desde && r.fecha <= hasta).sort((a, b) => b.fecha.localeCompare(a.fecha)); },
+    async guardarDeliveryMensual(filas) { const t = lee('op-demo-delivery-mes', []); (filas || []).forEach(f => { const r = { mes: f.mes.slice(0, 8) + '01', local: f.local || 'general', plataforma: f.plataforma, datos: f.datos };
+      const i = t.findIndex(x => x.mes === r.mes && x.local === r.local && x.plataforma === r.plataforma); if (i >= 0) t[i] = r; else t.push(r); }); guarda('op-demo-delivery-mes', t); return (filas || []).length; },
+    async guardarInforme(fecha, datos) { const t = lee('op-demo-informes', []).filter(x => x.fecha !== fecha); t.push({ fecha, datos }); guarda('op-demo-informes', t); },
     async costes(local) { return lee('op-demo-costes', {})[local] || {}; },
     async ajustesDelivery() { return lee('op-demo-deliv-ajustes', {}); },
     async guardarAjustesDelivery(d) { guarda('op-demo-deliv-ajustes', d); },
@@ -637,6 +642,10 @@
     return sb;
   }
   const ok = ({ data, error }) => { if (error) throw error; return data; };
+  // Supabase devuelve como mucho 1000 filas por consulta: se pide por tramos hasta tenerlo todo.
+  const todas = async hacer => { let out = [], i = 0; for (;;) { const r = ok(await hacer().range(i, i + 999)) || []; out = out.concat(r); if (r.length < 1000) return out; i += 1000; } };
+  // Día (AAAA-MM-DD) en hora de Madrid de un instante ISO; si ya es una fecha, se deja.
+  const diaMadrid = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : new Date(v).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 
   const real = {
     modo: 'supabase',
@@ -760,14 +769,18 @@
     },
     async cambiarRol(local, email, rol) { ok(await cliente().rpc('cambiar_rol', { p_local: local, p_email: email, p_rol: rol })); },
     async quitarStaff(local, email) { ok(await cliente().rpc('quitar_staff', { p_local: local, p_email: email })); },
-    async ticketsEntre(local, desde, hasta) { return ok(await cliente().from('tickets').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('numero')); },
+    async ticketsEntre(local, desde, hasta) { return todas(() => cliente().from('tickets').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('numero').order('id')); },
     async facturasEntre(local, desde, hasta) {
       return ok(await cliente().from('facturas').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('fecha', { ascending: false }))
         .map(f => ({ ...f, numero: f.serie + '-' + String(f.numero).padStart(6, '0'), ticket: f.ticket_ref })); },
     async ticketPorRef(local, serie, numero) { return ok(await cliente().from('tickets').select('id,serie,numero,fecha,total').eq('local', local).eq('serie', serie).eq('numero', numero).maybeSingle()); },
     async solicitarFactura(ticket, datos) { return ok(await cliente().rpc('solicitar_factura', { p_ticket: ticket, p_datos: datos })); },
     // ── Delivery (Uber/Glovo) y costes de escandallo (sólo encargados) ──
-    async deliveryEntre(desde, hasta) { return ok(await cliente().from('delivery_diario').select('*').gte('fecha', desde).lte('fecha', hasta).order('fecha')); },
+    async deliveryEntre(desde, hasta) { return todas(() => cliente().from('delivery_diario').select('*').gte('fecha', desde).lte('fecha', hasta).order('fecha').order('local').order('plataforma')); },
+    async deliveryMensual(desde, hasta) { return ok(await cliente().from('delivery_mensual').select('*').gte('mes', desde).lte('mes', hasta).order('mes')); },
+    async informesDiarios(desde, hasta) { return ok(await cliente().from('informe_diario').select('*').gte('fecha', desde).lte('fecha', hasta).order('fecha', { ascending: false })); },
+    async guardarDeliveryMensual(filas, fuente) { return ok(await cliente().rpc('guardar_delivery_mensual', { p_filas: filas || [], p_fuente: fuente || 'agente' })); },
+    async guardarInforme(fecha, datos, fuente) { ok(await cliente().rpc('guardar_informe_diario', { p_fecha: fecha, p_datos: datos, p_fuente: fuente || 'agente' })); },
     async resumenesDelivery(desde, hasta) { return ok(await cliente().from('delivery_resumen').select('*').gte('fecha', desde).lte('fecha', hasta).order('fecha', { ascending: false })); },
     async guardarDelivery(filas, resumenes, fuente) { return ok(await cliente().rpc('guardar_delivery', { p_filas: filas || [], p_resumenes: resumenes || [], p_fuente: fuente || 'manual' })); },
     async costes(local) { return Object.fromEntries(ok(await cliente().from('costes_producto').select('producto,coste,fuente').eq('local', local)).map(r => [r.producto, r])); },
@@ -780,10 +793,10 @@
     async guardarLastappDia(local, fecha, ventas, productos) { return ok(await cliente().rpc('guardar_lastapp_dia', { p_local: local, p_fecha: fecha, p_ventas: ventas, p_productos: productos })); },
     async pedidosEntre(local, desde, hasta) { return ok(await cliente().from('pedidos').select('*').eq('local', local).gte('creado', desde).lt('creado', hasta).order('creado')); },
     async cuentasEntre(local, desde, hasta) { return ok(await cliente().from('cuentas').select('*').eq('local', local).gte('abierta', desde).lt('abierta', hasta).order('abierta')); },
-    async ventasImportadasEntre(local, desde, hasta) { return ok(await cliente().from('ventas_importadas').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('fecha')); },
+    async ventasImportadasEntre(local, desde, hasta) { return todas(() => cliente().from('ventas_importadas').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('fecha').order('id')); },
     // Productos de periodos importados que se solapan con [desde, hasta).
     async productosImportados(local, desde, hasta) {
-      return ok(await cliente().from('productos_importados').select('*').eq('local', local).lt('desde', hasta.slice(0, 10)).gt('hasta', desde.slice(0, 10)));
+      return ok(await cliente().from('productos_importados').select('*').eq('local', local).lt('desde', diaMadrid(hasta)).gt('hasta', diaMadrid(desde)));
     },
     async cuentasAbiertas(local) { return ok(await cliente().from('cuentas').select('*').eq('local', local).eq('estado', 'abierta')); },
     async abrirCuenta({ local, mesa_id, nombre, para_llevar, comensales }) {
