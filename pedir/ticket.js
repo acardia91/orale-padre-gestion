@@ -411,7 +411,15 @@
   // Para llevar: cuenta marcada así en el TPV, pedido de la web, o cuenta llamada "Llevar …".
   const esLlevarP = p => !!p.llevar || p.canal !== 'sala' || /^(llevar|uber|glovo)\b/i.test(p.mesa || p.cliente_nombre || '');
   /** Comanda para cocina: sin precios, letra grande. */
-  function comanda(p, local, carta) {
+  // Lo que prepara el otro puesto, en pequeño: para que cada ticket tenga el pedido completo.
+  function restoComanda(ls, otro) {
+    if (!ls || !ls.length) return '';
+    return `<hr><div class="c"><b>RESTO DEL PEDIDO · LO HACE ${esc(otro)}</b></div>` + ls.map(l => {
+      const ops = (l.opciones || []).filter(o => !window.OP.claseOpcion || window.OP.claseOpcion(o.nombre) !== 'nada').map(o => o.nombre);
+      return `<div class="op">${l.cantidad}x ${esc(l.nombre)}${ops.length ? ' (' + esc(ops.join(', ')) + ')' : ''}${l.nota ? ' !! ' + esc(l.nota) : ''}</div>`;
+    }).join('');
+  }
+  function comanda(p, local, carta, resto) {
     return `
       <div class="c"><b>ÓRALE PADRE · ${esc((local || '').replace(/^Órale Padre\s*/, '').toUpperCase())}</b></div>
       ${(() => { const pl = window.OP.plataformaDe && window.OP.plataformaDe(p.mesa || p.cliente_nombre); return pl ? `<div class="puesto">${pl === 'uber' ? 'UBER EATS' : 'GLOVO'}</div>` : esLlevarP(p) ? '<div class="puesto">PARA LLEVAR</div>' : ''; })()}
@@ -419,7 +427,7 @@
       <div class="c num">#${p.numero}</div>
       ${p.canal !== 'sala' ? `<div class="c"><b>${esc(p.cliente_nombre)}</b> · ${esc(p.cliente_tel || '')}</div>` : ''}
       <div class="c">${p.canal === 'sala' ? 'Marchada' : 'Recogida'}: <b>${fecha(p.canal === 'sala' ? p.creado : p.recogida).slice(-5)}</b></div>
-      <hr>${lineasCocina(p.lineas, carta)}
+      <hr>${lineasCocina(p.lineas, carta)}${resto || ''}
       ${p.notas ? `<hr><div class="nota k2">NOTA: ${esc(p.notas)}</div>` : ''}
       <hr><div class="c peq">Comanda interna · no es factura</div>`;
   }
@@ -429,25 +437,27 @@
   function comandasPorPuesto(p, local, carta, modo) {
     const grupos = { cocina: [], barra: [] };
     p.lineas.forEach(l => grupos[modo === 'separada' && window.OP.puestoDe ? window.OP.puestoDe(carta, l.producto) : 'cocina'].push(l));
+    const original = { cocina: grupos.cocina.slice(), barra: grupos.barra.slice() };   // antes de añadir los "Extras para…" / "Para…"
     // Salsas y extras de lo que va a barra (p. ej. «Extra: Mayo chipotle» de un burrito) las prepara cocina:
     // salen también en el ticket de cocina, indicando para qué producto son.
     if (modo === 'separada') grupos.barra.forEach(l => {
       const ex = (l.opciones || []).filter(o => /^extra|salsa/i.test(o.nombre || '') && !/^sin /i.test(o.nombre || ''));
-      if (ex.length) grupos.cocina.push({ producto: l.producto, cantidad: l.cantidad, nombre: 'Extras para ' + l.nombre + ' (barra)', opciones: ex, nota: '' });
+      if (ex.length) grupos.cocina.push({ producto: l.producto, cantidad: l.cantidad, nombre: 'Salsas para ' + l.nombre + ' (lo monta barra)', opciones: ex, nota: '' });
     });
     // Combos (van a cocina): el burrito y la bebida elegidos los prepara barra, así que salen también en su ticket.
     if (modo === 'separada' && carta && window.OP.puestoDe) {
       const deBarra = new Set((carta.productos || []).filter(x => window.OP.puestoDe(carta, x.id) === 'barra').map(x => x.nombre.toLowerCase()));
       grupos.cocina.slice().forEach(l => {
-        if ((l.nombre || '').startsWith('Extras para ')) return;
+        if ((l.nombre || '').startsWith('Salsas para ')) return;
         const ops = (l.opciones || []).filter(o => deBarra.has(String(o.nombre || '').replace(/^\d+\s*[×x]?\s*/, '').toLowerCase()));
         if (ops.length) grupos.barra.push({ producto: l.producto, cantidad: l.cantidad, nombre: 'Para ' + l.nombre + ' (cocina)', opciones: ops, nota: l.nota || '' });
       });
     }
     const usados = Object.entries(grupos).filter(([, ls]) => ls.length);
     if (modo !== 'separada' || usados.length < 2) return comanda(p, local, carta);
-    return usados.map(([k, ls]) => `<div class="puesto">${k === 'barra' ? 'BARRA' : 'COCINA'}</div>` + comanda({ ...p, lineas: ls }, local, carta)
-      + `<div class="c peq">${k === 'barra' ? 'Lo de cocina va en el otro ticket' : 'Lo de barra va en el otro ticket'}</div>`).join('<div class="corte"></div>');
+    return usados.map(([k, ls]) => { const otro = k === 'barra' ? 'cocina' : 'barra';
+      return `<div class="puesto">${k === 'barra' ? 'BARRA' : 'COCINA'}</div>` + comanda({ ...p, lineas: ls }, local, carta, restoComanda(original[otro], otro.toUpperCase()))
+        + `<div class="c peq">Arriba en grande, lo tuyo · abajo, lo de ${otro}</div>`; }).join('<div class="corte"></div>');
   }
 
   /** Pre-cuenta: lo que se lleva a la mesa antes de cobrar. */
@@ -541,5 +551,5 @@
   // elegido otra cosa, se imprime una comanda con todo. Con pantalla de Comandas en cocina, elegir "No imprimir".
   const prefComanda = () => { const def = modo() === 'epson' || modo() === 'rawbt' ? 'separada' : 'no';   // por defecto: un ticket para cocina y otro para barra
     try { return localStorage.getItem('op-imprimir-comanda') || def; } catch (e) { return def; } };
-  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, imprimirQrMesas: qrMesas, tieneTermica, _escpos: escpos });
+  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, restoComanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, imprimirQrMesas: qrMesas, tieneTermica, _escpos: escpos });
 })();
