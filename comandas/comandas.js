@@ -418,11 +418,10 @@ const HORA_EN_NOTA = /\b(\d{1,2}[:.h]\d{2}|\d{1,2}\s*(h|hrs?|horas?)\b|en\s+\d+\
   /* ── Ticket de cocina (no es factura) ── */
   function imprime(p) {
     const ls = lineasDe(p);
-    // Pantalla "Todo": dos tickets con corte, uno para cocina y otro para barra (si el pedido tiene de los dos).
+    // Pantalla "Todo": dos copias iguales con corte, una para cocina y otra para barra (si el pedido tiene de los dos).
     if (!vista) { OP.imprimir(OP.comandasPorPuesto(p, local.nombre, carta, 'separada')); return; }
-    const resto = ls.length ? p.lineas.filter(l => !ls.includes(l)) : [];
-    OP.imprimir(OP.ticketComanda(vista ? { ...p, lineas: ls.length ? ls : p.lineas, notas: [vista === 'barra' ? 'BARRA' : 'COCINA', p.notas].filter(Boolean).join(' · ') } : p, local.nombre, carta,
-      OP.restoComanda ? OP.restoComanda(resto, vista === 'barra' ? 'COCINA' : 'BARRA') : ''));
+    // Vista Cocina o Barra: una copia del mismo ticket completo (cada plato marcado [COC]/[BAR]).
+    OP.imprimir(OP.comandasPorPuesto(p, local.nombre, carta, 'separada', 1));
   }
 
   /* ── Agotados ── */
