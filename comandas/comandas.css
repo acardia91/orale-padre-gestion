@@ -282,3 +282,5 @@ button,.b,a,li[data-linea]{touch-action:manipulation}
 
 /* Lo que lleva siempre un producto (Trio Lalala, chips/nachos de los combos) */
 .ped-lineas small.lleva{display:block;font-weight:800;color:#7C2430;font-size:.95em}
+
+.ped-notas.ped-avisohora{background:#FFE3B3;border-color:#E0A84A;color:#1A1414}

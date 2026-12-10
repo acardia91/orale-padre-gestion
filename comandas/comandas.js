@@ -1,4 +1,6 @@
 /* ÓRALE PADRE · pantalla de comandas (cocina / barra) */
+// Frases de la nota que hablan de hora: se marcan para que cocina no se fíe solo de la hora elegida.
+const HORA_EN_NOTA = /\b(\d{1,2}[:.h]\d{2}|\d{1,2}\s*(h|hrs?|horas?)\b|en\s+\d+\s*m|\d+\s*min|a\s+las\s+\d|ya\s+(voy|paso|estoy|llego)|paso\s+(en|a\s|ahora|ya|por)|llego|voy\s+(para|ya|en)|ahora\s+mismo|lo\s+antes|cuanto\s+antes|r[aá]pido|prisa|asap|media\s+hora|un\s+cuarto)/i;
 (function () {
   'use strict';
   const { api, DEMO, hhmm, euros, puestoDe } = window.OP;
@@ -303,6 +305,7 @@
       ${otro ? `<p class="ped-otro">+ ${otro} ${vista === 'barra' ? 'en cocina' : 'en barra'}${vista === 'cocina' && tiene(p, 'barra') ? (barraLista(p) ? ' · ✓ listas' : ' · pendientes') : ''}</p>` : ''}
       ${!vista && tiene(p, 'barra') && barraLista(p) && tiene(p, 'cocina') ? '<p class="ped-otro">🍹 Bebidas listas ✓</p>' : ''}
       ${t.txt ? `<p class="ped-tiempo">⏱ ${t.txt}</p>` : ''}
+      ${p.notas && HORA_EN_NOTA.test(p.notas) ? `<p class="ped-notas ped-avisohora">⚠️ HORA EN LA NOTA · el cliente eligió las ${hhmm(new Date(p.recogida))}</p>` : ''}
       ${p.notas ? `<p class="ped-notas">📝 ${esc(p.notas)}</p>` : ''}
       <div class="ped-pie">
         <span class="imp">${euros(p.total)}<small>${p.canal === 'sala' ? 'Se cobra en el TPV' : p.pagado ? esc(PAGO[p.pago_metodo]) : 'Paga al recoger'}</small></span>
@@ -417,7 +420,9 @@
     const ls = lineasDe(p);
     // Pantalla "Todo": dos tickets con corte, uno para cocina y otro para barra (si el pedido tiene de los dos).
     if (!vista) { OP.imprimir(OP.comandasPorPuesto(p, local.nombre, carta, 'separada')); return; }
-    OP.imprimir(OP.ticketComanda(vista ? { ...p, lineas: ls.length ? ls : p.lineas, notas: [vista === 'barra' ? 'BARRA' : 'COCINA', p.notas].filter(Boolean).join(' · ') } : p, local.nombre, carta));
+    const resto = ls.length ? p.lineas.filter(l => !ls.includes(l)) : [];
+    OP.imprimir(OP.ticketComanda(vista ? { ...p, lineas: ls.length ? ls : p.lineas, notas: [vista === 'barra' ? 'BARRA' : 'COCINA', p.notas].filter(Boolean).join(' · ') } : p, local.nombre, carta,
+      OP.restoComanda ? OP.restoComanda(resto, vista === 'barra' ? 'COCINA' : 'BARRA') : ''));
   }
 
   /* ── Agotados ── */
