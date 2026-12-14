@@ -88,7 +88,10 @@
     const parte = dias / diasMes;   // los fijos se prorratean si el mes no está completo
     const S = await window.OP.serieDiaria(ids(), ini, fin);
     const T = { local: 0, uber: 0, glovo: 0, n: { local: 0, uber: 0, glovo: 0 }, coste: 0, conCoste: 0, uNeto: 0, uConNeto: 0, promosG: 0, anunciosG: 0, promosU: 0, anunciosU: 0, comG: 0, comGn: 0 };
-    Object.values(S).forEach(o => { ['local', 'uber', 'glovo'].forEach(k => { T[k] += o[k].eur; T.n[k] += o[k].n; });
+    const carG = (AJ.glovo && AJ.glovo.sin_comision) || null;   // periodo con 0 % de comisión en Glovo (p. ej. dic–ene)
+    const enCarG = f => carG && f >= carG.desde && f <= carG.hasta;
+    T.glovoCar = 0;
+    Object.entries(S).forEach(([f, o]) => { ['local', 'uber', 'glovo'].forEach(k => { T[k] += o[k].eur; T.n[k] += o[k].n; }); if (enCarG(f)) T.glovoCar += o.glovo.eur;
       T.coste += o.local.coste || 0; T.conCoste += o.local.conCoste || 0; T.uNeto += o.uber.neto || 0; T.uConNeto += o.uber.conNeto || 0;
       T.promosG += o.glovo.promos || 0; T.anunciosG += o.glovo.anuncios || 0; T.promosU += o.uber.promos || 0; T.anunciosU += o.uber.anuncios || 0; if (o.glovo.comision) { T.comG += o.glovo.comision; } });
     const sin = v => v / 1.1;
@@ -104,7 +107,7 @@
     const prodEst = T.coste + Math.max(0, V.local - sin(T.conCoste)) * PCT / 100 + V.deliv * PCT / 100;
     const producto = hayCompras && compras ? compras : prodEst;
     const comU = T.uConNeto ? sin(T.uConNeto - T.uNeto) + Math.max(0, V.uber - sin(T.uConNeto)) * AJ.uber.comision_pct / 100 : V.uber * AJ.uber.comision_pct / 100;
-    const comG = T.comG ? sin(T.comG) : V.glovo * AJ.glovo.comision_pct / 100;
+    const comG = T.comG ? sin(T.comG) : Math.max(0, V.glovo - sin(T.glovoCar)) * AJ.glovo.comision_pct / 100;
     const promosDel = (T.uConNeto ? 0 : sin(T.promosU)) + sin(T.promosG) + T.anunciosG + (T.uConNeto ? 0 : T.anunciosU);
     const envases = (T.n.uber + T.n.glovo) * 100 * (envaseEur != null ? envaseEur : ((AJ.uber.envase_eur || 0.5) + (AJ.glovo.envase_eur || 0.5)) / 2);
     const tarjeta = T.local * 0.7 * tarjetaPct / 100;

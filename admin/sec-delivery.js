@@ -143,7 +143,8 @@
       const p = res[r.plataforma] = res[r.plataforma] || { pedidos: 0, ventas: 0, com: 0, mkt: 0, coste: 0, env: 0, est: 0 };
       const aj = AJ[r.plataforma] || AJ_DEF.uber;
       p.pedidos += r.pedidos; p.ventas += r.ventas; p.mkt += (r.anuncios || 0) + (r.promociones || 0);
-      if (r.comision != null) p.com += r.comision; else { p.com += Math.round(r.ventas * aj.comision_pct / 100); p.est = 1; estimadaCom = true; }
+      const car = aj.sin_comision; const sinCom = car && r.fecha >= car.desde && r.fecha <= car.hasta;   // 0 % de comisión en ese periodo
+      if (r.comision != null) p.com += r.comision; else if (sinCom) p.com += 0; else { p.com += Math.round(r.ventas * aj.comision_pct / 100); p.est = 1; estimadaCom = true; }
       p.env += Math.round(r.pedidos * aj.envase_eur * 100);
       let conocido = 0, cubiertas = 0;
       itemsDe(r).forEach(x => {
@@ -210,7 +211,7 @@
   $('#dl-ajustes').onclick = () => abrirAjustes(() => pinta());
   $('#da-ok').onclick = async () => {
     const n = id => { const v = parseFloat(String($(id).value).replace(',', '.')); return isNaN(v) ? null : v; };
-    const d = { uber: { comision_pct: n('#da-uber-com'), envase_eur: n('#da-uber-env') }, glovo: { comision_pct: n('#da-glovo-com'), envase_eur: n('#da-glovo-env') },
+    const d = { uber: { ...((AJ && AJ.uber) || {}), comision_pct: n('#da-uber-com'), envase_eur: n('#da-uber-env') }, glovo: { ...((AJ && AJ.glovo) || {}), comision_pct: n('#da-glovo-com'), envase_eur: n('#da-glovo-env') },
       web: { envase_eur: n('#da-web-env') }, tarjeta_pct: n('#da-tarjeta'),
       coste_pct_sin_detalle: n('#da-coste'), margen_objetivo_pct: n('#da-obj') };
     if ([d.uber.comision_pct, d.uber.envase_eur, d.glovo.comision_pct, d.glovo.envase_eur, d.web.envase_eur, d.tarjeta_pct, d.coste_pct_sin_detalle, d.margen_objetivo_pct].some(v => v == null || v < 0)) {

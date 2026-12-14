@@ -363,7 +363,7 @@ body{background:radial-gradient(1200px 600px at 100% -10%,rgba(124,36,48,.05),tr
 .panel:hover{box-shadow:0 2px 4px rgba(0,0,0,.04),0 14px 34px rgba(36,26,28,.08)}
 .panel h2{letter-spacing:-.018em}
 .pk,.kpi{border-radius:20px;transition:transform .18s var(--suave),box-shadow .18s var(--suave)}
-.pk:not(.pk-hero),.kpi:not(.pk-hero){background:linear-gradient(180deg,var(--blanco) 0%,#FCFBFB 100%)}
+.pk:not(.pk-hero),.kpi:not(.pk-hero):not(:first-child){background:linear-gradient(180deg,var(--blanco) 0%,#FCFBFB 100%)}
 .pk:hover,.kpi:hover{transform:translateY(-2px);box-shadow:var(--sombra-h)}
 .pk-hero{box-shadow:0 12px 30px rgba(124,36,48,.25)}
 .pk-hero::after{content:"";position:absolute;inset:auto -30% -60% auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent);pointer-events:none}
@@ -380,3 +380,19 @@ input,select,textarea{transition:border-color .15s,box-shadow .15s}
 /* Scroll fino */
 *{scrollbar-width:thin;scrollbar-color:rgba(60,60,67,.25) transparent}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Barra de «Ventas totales»: blanco = local, verde = Uber, amarillo = Glovo (como en el resto del Admin) */
+.pk-barra i.g{background:var(--glovo)}
+.pk-barra i+i{border-left:1.5px solid rgba(0,0,0,.18)}
+
+/* Móvil: pestañas deslizables y semana de Marketing que cabe entera */
+@media (max-width:760px){
+  .pestanas{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .pestanas::-webkit-scrollbar{display:none}
+  .pestanas button{flex:none;white-space:nowrap}
+  .mk-semana{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+  .mk-dia{padding:6px 1px;min-width:0}
+  .mk-dia *{min-width:0;max-width:100%}
+  .mk-dia b{font-size:12px}.mk-dia small{font-size:10px;white-space:nowrap}
+  .mk-dia em{font-size:9.5px;padding:1px 2px;white-space:nowrap;letter-spacing:-.02em}
+}
