@@ -21,7 +21,9 @@
 
   // Por semanas, para no toparse con el límite de filas de cada consulta.
   async function porTramos(fn, local, d, h) {
-    const tramos = []; for (let a = new Date(d); a < h;) { const b = new Date(Math.min(h, a.getTime() + 7 * 86400000)); tramos.push([a.toISOString(), b.toISOString()]); a = b; }
+    // Cortes fijos cada lunes: los trozos ya pasados son siempre los mismos y la caché del navegador los reutiliza de un día para otro.
+    const lunes = x => { const z = new Date(x); z.setHours(0, 0, 0, 0); z.setDate(z.getDate() - ((z.getDay() + 6) % 7)); return z; };
+    const tramos = []; for (let a = new Date(d); a < h;) { const s = lunes(a); s.setDate(s.getDate() + 7); const b = new Date(Math.min(h, s)); tramos.push([a.toISOString(), b.toISOString()]); a = b; }
     return (await Promise.all(tramos.map(([a, b]) => fn(local, a, b).catch(() => [])))).flat();
   }
 
@@ -324,50 +326,73 @@
   const NIV = { alta: ['Urgente', 'rojo'], media: ['Mejorar', 'ambar'], idea: ['Idea', 'azul'], bien: ['Va bien', 'verde'] };
   const anillo = n => n == null ? '<div class="rc-anillo vacio"><b>—</b></div>'
     : `<div class="rc-anillo ${n >= 80 ? 'bien' : n >= 60 ? 'ojo' : 'mal'}" style="--v:${n}"><b>${n}</b><small>de 100</small></div>`;
-  function tarjeta(local, r) {
-    const hecha = !!(hechas()[local] || {})[r.id];
-    return `<article class="rc rc-${r.nivel}${hecha ? ' rc-hecha' : ''}" data-rc="${esc(r.id)}" data-local="${esc(local)}">
-      <header><span class="rc-niv ${NIV[r.nivel][1]}">${NIV[r.nivel][0]}</span><span class="rc-area">${esc(r.area)}</span>
-        ${r.nivel !== 'bien' ? `<label class="rc-check"><input type="checkbox" data-rchecha ${hecha ? 'checked' : ''}> Hecho</label>` : ''}</header>
-      <h3>${r.titulo}</h3><p class="rc-dato">${r.dato}</p>
-      <details${r.nivel === 'alta' && !hecha ? ' open' : ''}><summary>Por qué y qué hacer</summary><p>${r.porque}</p>
-        ${r.pasos ? `<ol>${r.pasos.map(p => `<li>${p}</li>`).join('')}</ol>` : ''}</details>
-      ${r.ir ? `<a class="b b-mini" href="${r.ir}" data-rcir="${esc(local)}">${esc(r.irTxt || 'Abrir')} →</a>` : ''}</article>`;
+  const ICONOS = { Ventas: '📈', 'Ticket medio': '🧾', Costes: '💶', Carta: '📋', Delivery: '🛵', Reputación: '⭐', Reservas: '📅', Calendario: '🗓️', 'Canal propio': '🌐', Operativa: '⚙️', Datos: '🗂️' };
+  const areaBase = a => String(a || '').split(' · ')[0];
+  const icono = a => ICONOS[areaBase(a)] || '💡';
+  const ORDEN = { alta: 0, media: 1, idea: 2, bien: 3 };
+  const esHecha = (local, r) => !!(hechas()[local] || {})[r.id];
+  const visible = r => (!filtro || r.nivel === filtro) && (!AREA || areaBase(r.area) === AREA) && (!Q || (r.titulo + ' ' + r.dato + ' ' + r.area + ' ' + (r.porque || '')).toLowerCase().includes(Q));
+  let AREA = '', Q = '', i0 = 0;
+  function tarjeta(local, r, conLocal) {
+    const hecha = esHecha(local, r);
+    return `<article class="rc2 rc-${r.nivel}${hecha ? ' rc-hecha' : ''}" style="--i:${i0++}" data-rc="${esc(r.id)}" data-local="${esc(local)}">
+      <div class="rc2-ico" aria-hidden="true">${icono(r.area)}</div>
+      <div class="rc2-cuerpo"><header><span class="rc-niv ${NIV[r.nivel][1]}">${NIV[r.nivel][0]}</span><span class="rc-area">${esc(r.area)}</span>${conLocal ? `<span class="rc2-local">${esc(nombreLocal(local))}</span>` : ''}</header>
+        <h3>${r.titulo}</h3><p class="rc-dato">${r.dato}</p>
+        <details${r.nivel === 'alta' && !hecha && !conLocal ? ' open' : ''}><summary>Por qué y qué hacer</summary><p>${r.porque}</p>
+          ${r.pasos ? `<ol>${r.pasos.map(p => `<li>${p}</li>`).join('')}</ol>` : ''}</details>
+        <footer>${r.ir ? `<a class="b b-mini" href="${r.ir}" data-rcir="${esc(local)}">${esc(r.irTxt || 'Abrir')} →</a>` : ''}
+          ${r.nivel !== 'bien' ? `<button type="button" class="rc2-hecho" data-rchecho>${hecha ? '↺ Deshacer' : '✓ Hecho'}</button>` : ''}</footer></div></article>`;
   }
   function resumenLocal(local, A) {
     const k = A.k; const var_ = k.totalPrev ? pc(k.total - k.totalPrev, k.totalPrev) : null;
-    const chip = (t, v, cls = '') => `<div class="rc-chip ${cls}"><small>${t}</small><b>${v}</b></div>`;
+    const chip = (t, v, cls = '', ico = '') => `<div class="rc-chip ${cls}"><small>${ico} ${t}</small><b>${v}</b></div>`;
     return `<div class="rc-resumen">${anillo(A.nota)}
       <div class="rc-chips">
-        ${chip(`Ventas ${DIASN} días`, euros(k.total), '')}
-        ${chip('Frente al periodo anterior', var_ == null ? '—' : (var_ >= 0 ? '+' : '') + p1(var_) + ' %', var_ == null ? '' : var_ <= -10 ? 'mal' : var_ >= 5 ? 'bien' : '')}
-        ${chip('Food cost real', k.fc == null ? '—' : p1(k.fc) + ' %', k.fc == null ? '' : k.fc > 33 ? 'mal' : k.fc > 30 ? 'ojo' : 'bien')}
-        ${chip('Ticket medio', k.nT ? euros(Math.round(k.tm)) : '—')}
-        ${chip('Tickets con bebida', k.bebida == null ? '—' : Math.round(k.bebida) + ' %', k.bebida == null ? '' : k.bebida < 60 ? 'ojo' : 'bien')}
-        ${chip('Peso del delivery', k.dep == null ? '—' : Math.round(k.dep) + ' %', k.dep != null && k.dep > 40 ? 'ojo' : '')}
+        ${chip(`Ventas ${DIASN} días`, euros(k.total), '', '💰')}
+        ${chip('Frente al periodo anterior', var_ == null ? '—' : (var_ >= 0 ? '▲ +' : '▼ ') + p1(var_) + ' %', var_ == null ? '' : var_ <= -10 ? 'mal' : var_ >= 5 ? 'bien' : '', '📈')}
+        ${chip('Food cost real', k.fc == null ? '—' : p1(k.fc) + ' %', k.fc == null ? '' : k.fc > 33 ? 'mal' : k.fc > 30 ? 'ojo' : 'bien', '💶')}
+        ${chip('Ticket medio', k.nT ? euros(Math.round(k.tm)) : '—', '', '🧾')}
+        ${chip('Tickets con bebida', k.bebida == null ? '—' : Math.round(k.bebida) + ' %', k.bebida == null ? '' : k.bebida < 60 ? 'ojo' : 'bien', '🥤')}
+        ${chip('Peso del delivery', k.dep == null ? '—' : Math.round(k.dep) + ' %', k.dep != null && k.dep > 40 ? 'ojo' : '', '🛵')}
       </div></div>`;
   }
   function bloque(local, A, conNombre) {
-    const pend = A.recs.filter(r => r.nivel !== 'bien' && !(hechas()[local] || {})[r.id]);
-    const vis = A.recs.filter(r => !filtro || r.nivel === filtro);
-    const cuerpo = `${resumenLocal(local, A)}<div class="rc-lista">${vis.map(r => tarjeta(local, r)).join('') || '<p class="nota">Nada en este filtro.</p>'}</div>`;
+    const vis = A.recs.filter(visible);
+    const pend = vis.filter(r => !esHecha(local, r) && (r.nivel !== 'bien' || filtro === 'bien')).sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel]);
+    const bien = filtro === 'bien' ? [] : vis.filter(r => r.nivel === 'bien'), hech = vis.filter(r => r.nivel !== 'bien' && esHecha(local, r));
+    const sub = (t, L) => L.length ? `<details class="rc-sub"><summary>${t} <em>${L.length}</em></summary><div class="rc-lista">${L.map(r => tarjeta(local, r)).join('')}</div></details>` : '';
+    const cuerpo = `${resumenLocal(local, A)}<div class="rc-lista">${pend.map(r => tarjeta(local, r)).join('') || '<p class="nota rc-vacio">🎉 Nada pendiente con este filtro.</p>'}</div>${sub('✅ Lo que va bien', bien)}${sub('✓ Hechas', hech)}`;
     if (!conNombre) return cuerpo;
-    const n = t => A.recs.filter(r => r.nivel === t).length;
-    return `<details class="rc-local" ${LOCALES.length <= 1 ? 'open' : ''} data-rclocal="${esc(local)}"><summary><b>${esc(nombreLocal(local))}</b>
-      <span class="rc-mini ${A.nota == null ? '' : A.nota >= 80 ? 'bien' : A.nota >= 60 ? 'ojo' : 'mal'}">${A.nota == null ? 'sin datos' : A.nota + ' / 100'}</span>
-      ${n('alta') ? `<span class="rc-niv rojo">${n('alta')} urgente${n('alta') > 1 ? 's' : ''}</span>` : ''}${n('media') ? `<span class="rc-niv ambar">${n('media')} a mejorar</span>` : ''}
-      <small>${pend.length ? esc(pend[0].titulo.replace(/<[^>]+>/g, '')) : 'Todo en orden'}</small></summary>${cuerpo}</details>`;
+    const n = t => A.recs.filter(r => r.nivel === t && !esHecha(local, r)).length;
+    return `<details class="rc-local" data-rclocal="${esc(local)}"><summary>${anillo(A.nota).replace('rc-anillo', 'rc-anillo rc-anillo-mini')}<div><b>${esc(nombreLocal(local))}</b>
+      <small>${pend.length ? esc(pend[0].titulo.replace(/<[^>]+>/g, '')) : 'Todo en orden'}</small></div>
+      <span class="rc-cuentas">${n('alta') ? `<span class="rc-niv rojo">${n('alta')} urgente${n('alta') > 1 ? 's' : ''}</span>` : ''}${n('media') ? `<span class="rc-niv ambar">${n('media')} a mejorar</span>` : ''}${n('idea') ? `<span class="rc-niv azul">${n('idea')} ideas</span>` : ''}</span></summary>${cuerpo}</details>`;
+  }
+  function cabecera(ids) {
+    const todas = ids.flatMap(id => (cache[id] || { recs: [] }).recs.map(r => ({ ...r, local: id })));
+    const acc = todas.filter(r => r.nivel !== 'bien'), hech = acc.filter(r => esHecha(r.local, r)).length;
+    const notas = ids.map(id => cache[id] && cache[id].nota).filter(n => n != null); const media = notas.length ? Math.round(notas.reduce((s, n) => s + n, 0) / notas.length) : null;
+    const pend = t => todas.filter(r => r.nivel === t && (t === 'bien' || !esHecha(r.local, r))).length;
+    const tile = (t, ico, txt, sub) => `<button type="button" class="rc-tile rc-tile-${t || 'todas'} ${filtro === t ? 'activa' : ''}" data-rcfiltro="${t}"><span>${ico}</span><b>${t ? pend(t) : acc.length - hech}</b><small>${txt}</small><i>${sub}</i></button>`;
+    const pctH = acc.length ? Math.round(hech * 100 / acc.length) : 0;
+    $('#rc-top').innerHTML = `<div class="rc-hero">${anillo(media)}<div class="rc-hero-txt"><small>${LOCAL === '*' ? 'Nota media de los locales' : 'Nota del local'}</small>
+        <b>${media == null ? 'Sin datos suficientes' : media >= 80 ? 'Va muy bien 💪' : media >= 60 ? 'Bien, con cosas que mejorar' : 'Hay que ponerse con ello'}</b>
+        <div class="rc-prog"><i style="width:${pctH}%"></i></div><span>${hech} de ${acc.length} recomendaciones hechas · ${pctH} %</span></div>
+      <div class="rc-tiles">${tile('', '📋', 'Por hacer', 'todas')}${tile('alta', '🔥', 'Urgentes', 'primero')}${tile('media', '🛠️', 'A mejorar', 'esta semana')}${tile('idea', '💡', 'Ideas', 'cuando haya tiempo')}${tile('bien', '✅', 'Va bien', 'mantener')}</div></div>`;
+    const areas = {}; todas.forEach(r => { const a = areaBase(r.area); areas[a] = (areas[a] || 0) + (r.nivel !== 'bien' && !esHecha(r.local, r) ? 1 : 0); });
+    $('#rc-areas').innerHTML = `<button type="button" class="rc-area-chip ${!AREA ? 'activa' : ''}" data-rcarea="">Todas las áreas</button>` +
+      Object.entries(areas).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<button type="button" class="rc-area-chip ${AREA === a ? 'activa' : ''}" data-rcarea="${esc(a)}">${icono(a)} ${esc(a)}${n ? ` <em>${n}</em>` : ''}</button>`).join('');
+    const top = todas.filter(r => r.nivel !== 'bien' && !esHecha(r.local, r) && visible(r)).sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel]).slice(0, 3);
+    $('#rc-prioridad').innerHTML = top.length && !filtro && !Q ? `<h2 class="rc-h">🎯 Empieza por aquí</h2><div class="rc-lista rc-top3">${top.map(r => tarjeta(r.local, r, LOCAL === '*')).join('')}</div>` : '';
   }
   function pinta() {
-    const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL];
+    const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL]; i0 = 0;
     document.querySelectorAll('[data-rcdias]').forEach(b => b.classList.toggle('b-ok', +b.dataset.rcdias === DIASN));
-    document.querySelectorAll('[data-rcfiltro]').forEach(b => b.classList.toggle('activa', b.dataset.rcfiltro === filtro));
     const abiertos = new Set([...document.querySelectorAll('.rc-local[open]')].map(x => x.dataset.rclocal));
-    $('#rc-cuerpo').innerHTML = ids.map(id => cache[id] ? bloque(id, cache[id], LOCAL === '*') : '').join('');
+    cabecera(ids);
+    $('#rc-cuerpo').innerHTML = (LOCAL === '*' ? '<h2 class="rc-h">🏪 Por local</h2>' : '') + ids.map(id => cache[id] ? bloque(id, cache[id], LOCAL === '*') : '').join('');
     abiertos.forEach(id => { const el = document.querySelector(`.rc-local[data-rclocal="${id}"]`); if (el) el.open = true; });
-    const todas = ids.flatMap(id => (cache[id] || { recs: [] }).recs);
-    const c = t => todas.filter(r => r.nivel === t).length;
-    document.querySelectorAll('[data-rcfiltro]').forEach(b => { const t = b.dataset.rcfiltro; const em = b.querySelector('em'); if (em) em.textContent = t ? c(t) : todas.length; });
   }
   // Lo que ha dejado hoy (o el último día) el agente que cruza todos los datos.
   async function agente() {
@@ -386,7 +411,7 @@
     </section>`;
   }
   async function cargar() {
-    $('#rcm-error').hidden = true; $('#rc-cuerpo').innerHTML = '<p class="nota rc-cargando">Analizando los datos del local…</p>';
+    $('#rcm-error').hidden = true; $('#rc-cuerpo').innerHTML = '<div class="rc-esqueleto"><i></i><i></i><i></i></div>';
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL]; cache = {};
     MENSUAL = null; try { await comunes(); } catch (e) { MENSUAL = []; }
     agente();
@@ -397,8 +422,12 @@
 
   /* ── Eventos ── */
   document.querySelectorAll('[data-rcdias]').forEach(b => b.onclick = () => { DIASN = +b.dataset.rcdias; cargar(); });
-  document.querySelectorAll('[data-rcfiltro]').forEach(b => b.onclick = () => { filtro = b.dataset.rcfiltro; pinta(); });
-  document.addEventListener('change', e => { if (!e.target.matches('[data-rchecha]')) return; const a = e.target.closest('[data-rc]'); marcaHecha(a.dataset.local, a.dataset.rc, e.target.checked); a.classList.toggle('rc-hecha', e.target.checked); });
+  document.addEventListener('click', e => {
+    const f = e.target.closest('[data-rcfiltro]'); if (f) { filtro = f.dataset.rcfiltro; pinta(); return; }
+    const ar = e.target.closest('[data-rcarea]'); if (ar) { AREA = ar.dataset.rcarea; pinta(); return; }
+    const h = e.target.closest('[data-rchecho]'); if (!h) return; const a = h.closest('[data-rc]'); const si = !a.classList.contains('rc-hecha');
+    marcaHecha(a.dataset.local, a.dataset.rc, si); a.classList.add(si ? 'rc-sale' : 'rc-vuelve'); setTimeout(pinta, 320); });
+  { let t; $('#rc-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { Q = e.target.value.trim().toLowerCase(); pinta(); }, 200); }); }
   // Desde «todo el negocio», el botón de una recomendación lleva a esa sección del local concreto.
   document.addEventListener('click', e => { const a = e.target.closest('a[data-rcir]'); if (!a || LOCAL !== '*') return;
     e.preventDefault(); try { localStorage.setItem('op-admin-local', a.dataset.rcir); } catch (ex) {}

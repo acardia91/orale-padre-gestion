@@ -22,6 +22,11 @@
     if (r === 'ayer') { d.setDate(d.getDate() - 1); h.setDate(h.getDate() - 1); }
     if (r === '7') d.setDate(d.getDate() - 6);
     if (r === 'mes') d.setDate(1);
+    if (r === 'mesant') { d.setDate(1); d.setMonth(d.getMonth() - 1); h.setTime(new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime()); }
+    if (r === 'trim') { d.setDate(1); d.setMonth(Math.floor(d.getMonth() / 3) * 3); }   // trimestre natural en curso (oct–dic, ene–mar…)
+    if (r === 'pers') { const a = $('#pn-desde').value; if (a && $('#pn-hasta').value < a) $('#pn-hasta').value = a; const b = $('#pn-hasta').value;
+      if (a && b && a <= b) { const x = new Date(a + 'T00:00'), y = new Date(b + 'T00:00'); y.setDate(y.getDate() + 1); return [x, y]; }
+      d.setDate(d.getDate() - 29); }
     return [d, h];
   }
 
@@ -184,6 +189,17 @@
           <td class="num">${p.conCoste ? '' : '≈ '}${euros(p.gasto)}</td><td class="num">${p.conCoste ? `<span class="tag ${mp >= 70 ? 'verde' : mp >= 62 ? '' : 'rojo'}">${String(mp).replace('.', ',')} %</span>` : `<span class="tag gris">≈ ${String(mp).replace('.', ',')} %</span>`}</td>
           <td><div class="mini-barra"><i style="width:${p.ventas * 100 / maxP}%"></i></div></td></tr>`; }).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Todavía no hay productos vendidos en este periodo.</td></tr></tbody>';
+    // ── Destacados: lo más interesante del periodo, de un vistazo ──
+    { const D = []; const d = (ico, t, v, sub, cls = '', ir = '') => D.push(`<${ir ? `a href="${ir}"` : 'div'} class="pd ${cls}"><span>${ico}</span><div><small>${t}</small><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div></${ir ? 'a' : 'div'}>`);
+      if (top[0]) d('⭐', 'Producto estrella', esc(top[0].nombre), `${Math.round(top[0].uds)} uds · ${euros(top[0].ventas)}`, '', '#marketing');
+      const mg = [...prods.values()].filter(p => p.conCoste && p.uds >= 3).sort((a, b) => (b.ventas - b.gasto) - (a.ventas - a.gasto))[0];
+      if (mg && (!top[0] || mg.nombre !== top[0].nombre)) d('💎', 'El que más margen deja', esc(mg.nombre), `${euros(mg.ventas - mg.gasto)} de margen`, '', '#gasto');
+      if (locs.length > 1) d('🏆', 'Local que más vende', esc(nombreLocal(locs[0][0])), euros(locs[0][1].ventas + locs[0][1].delivery));
+      if (!unDia && claves.length > 2) { const m = claves.map(c => [c, (serie[c] || {}).propio + ((serie[c] || {}).delivery || 0)]).sort((a, b) => b[1] - a[1])[0];
+        if (m && m[1]) d('📅', 'Mejor día', new Date(m[0] + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }), euros(m[1])); }
+      if (total) d('🛵', 'Peso del delivery', Math.round(dVentas * 100 / total) + ' %', `${dPedidos} pedidos en Uber y Glovo`, dVentas * 100 / total > 45 ? 'ojo' : '', '#delivery');
+      if (base) d(fc > 33 ? '⚠️' : '✅', 'Food cost', String(fc).replace('.', ',') + ' %', fc > 33 ? 'Por encima de lo sano: revisa Gasto en producto' : fc > 30 ? 'Vigílalo: objetivo 30 %' : 'En buen nivel', fc > 33 ? 'mal' : fc > 30 ? 'ojo' : 'bien', '#gasto');
+      $('#pn-dest').innerHTML = D.length ? `<h2 class="pd-tit">✨ Lo destacado</h2><div class="pds">${D.join('')}</div>` : ''; }
     $('#pn-sincoste').hidden = !sinCoste;
     $('#pn-sincoste').innerHTML = `Hay <b>${euros(sinCoste)}</b> vendidos en productos sin escandallo (bebidas, combos, productos nuevos…). Su coste se <b>estima al ${PCT_SIN} %</b> de la venta sin IVA (${euros(estimado)}); se cambia en Delivery → Ajustes. Para que sea exacto, pon el coste en <a href="#carta">Carta y productos</a>.`;
 
@@ -196,7 +212,10 @@
       : '<p class="nota">Cuando el agente de delivery vuelque el día, aquí verás su resumen: cómo ha ido en Uber y Glovo, por local y en general.</p>';
   }
 
-  document.querySelectorAll('[data-prng]').forEach(b => b.onclick = () => { rango = b.dataset.prng; cargar(); });
+  document.querySelectorAll('[data-prng]').forEach(b => b.onclick = () => { rango = b.dataset.prng; $('#pn-pers').hidden = rango !== 'pers';
+    if (rango === 'pers' && !$('#pn-desde').value) { const [d, h] = calcRango('mesant'); h.setDate(h.getDate() - 1); $('#pn-desde').value = d.toLocaleDateString('sv-SE'); $('#pn-hasta').value = h.toLocaleDateString('sv-SE'); }
+    cargar(); });
+  ['#pn-desde', '#pn-hasta'].forEach(s => $(s).addEventListener('change', () => { if (rango === 'pers') cargar(); }));
   window.ADMIN = window.ADMIN || {};
   /* ── Avisos (como el "Pendiente de revisión" de Uber): lo que hay que arreglar, con su botón ── */
   async function avisos() {

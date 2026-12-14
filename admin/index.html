@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="admin.css?v=202612141055">
-<link rel="stylesheet" href="/pedir/estilo.css?v=202612141055">
-<link rel="stylesheet" href="admin-extra.css?v=202612141055">
+<link rel="stylesheet" href="admin.css?v=202612141111">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612141111">
+<link rel="stylesheet" href="admin-extra.css?v=202612141111">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
       <a href="#recomendaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg><span>Recomendaciones</span></a>
       <a href="#analisis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M9 20V4M14 20v-6M19 20V8M2 20h20"/></svg><span>Análisis y costes</span></a>
       <a href="#gasto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2l1.5 4h9L18 2M5 6h14l-1.5 14h-11zM9 11h6"/></svg><span>Gasto en producto</span><i class="nuevo-sec">NUEVO</i></a>
+      <a href="#proveedores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 6h13v10H1zM14 10h4l4 4v2h-8zM5.5 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17.5 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/></svg><span>Proveedores</span><i class="nuevo-sec">NUEVO</i></a>
       <a href="#rentabilidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg><span>Rentabilidad</span><i class="nuevo-sec">NUEVO</i></a>
       <a href="#resumen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Ventas y facturas</span></a>
       <a href="#pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg><span>Pedidos</span><em class="cuenta-nuevos" id="a-nuevos" hidden></em></a>
@@ -231,6 +232,10 @@
         <button class="b b-mini" type="button" data-prng="ayer">Ayer</button>
         <button class="b b-mini" type="button" data-prng="7">7 días</button>
         <button class="b b-mini" type="button" data-prng="mes">Este mes</button>
+        <button class="b b-mini" type="button" data-prng="mesant">Mes anterior</button>
+        <button class="b b-mini" type="button" data-prng="trim">Trimestre</button>
+        <button class="b b-mini" type="button" data-prng="pers">Personalizado</button>
+        <span class="pn-pers" id="pn-pers" hidden><input type="date" id="pn-desde" aria-label="Desde"> – <input type="date" id="pn-hasta" aria-label="Hasta"></span>
       </div>
     </header>
     <div class="pn-avisos" id="pn-avisos" aria-live="polite"></div>
@@ -254,6 +259,7 @@
         </nav>
       </aside>
     </div>
+    <div class="pn-dest" id="pn-dest"></div>
     <div class="panel sl" id="pn-salud"></div>
     <div class="panel ev" id="pn-evol">
       <div class="panel-cab ev-cab"><div><h2>Evolución</h2><p class="nota" id="ev-rango"></p></div>
@@ -490,6 +496,21 @@
     <div id="gp-cuerpo"></div>
   </section>
 
+  <!-- ══ PROVEEDORES ══ -->
+  <section class="sec" data-sec="proveedores" hidden>
+    <header class="cab">
+      <div><h1>Proveedores</h1><p>Quién nos vende qué y a cuánto en cada local, comparado con las alternativas que hemos encontrado, las gestiones pendientes con cada uno y cómo negociar mejor.</p></div>
+    </header>
+    <div class="pestanas" role="tablist">
+      <button type="button" data-pvtab="lista" class="activa">Proveedores</button>
+      <button type="button" data-pvtab="comparar">Comparar precios</button>
+      <button type="button" data-pvtab="pendientes">Gestiones pendientes</button>
+      <button type="button" data-pvtab="consejos">Cómo negociar</button>
+    </div>
+    <p class="aviso" id="pv-error" role="alert" hidden></p>
+    <div id="pv-cuerpo"></div>
+  </section>
+
   <!-- ══ RECOMENDACIONES ══ -->
   <section class="sec" data-sec="recomendaciones" hidden>
     <header class="cab">
@@ -501,13 +522,9 @@
     </header>
     <p class="aviso" id="rcm-error" role="alert" hidden></p>
     <div id="rc-agente"></div>
-    <div class="pestanas rc-filtros" role="tablist">
-      <button type="button" data-rcfiltro="" class="activa">Todas <em></em></button>
-      <button type="button" data-rcfiltro="alta">Urgente <em></em></button>
-      <button type="button" data-rcfiltro="media">Mejorar <em></em></button>
-      <button type="button" data-rcfiltro="idea">Ideas <em></em></button>
-      <button type="button" data-rcfiltro="bien">Va bien <em></em></button>
-    </div>
+    <div id="rc-top"></div>
+    <div class="rc-barra"><input type="search" id="rc-q" placeholder="🔍 Buscar: bebida, Glovo, precio, reseñas…" autocomplete="off"><div class="rc-areas" id="rc-areas"></div></div>
+    <div id="rc-prioridad"></div>
     <div id="rc-cuerpo"></div>
     <div id="rc-biblio"></div>
     <p class="nota rc-pie">Las referencias (food cost 28–32 %, 7 de cada 10 tickets con bebida, incidencias de delivery por debajo del 3–4 %, Google 4,5 o más, retorno mínimo de anuncios según vuestro margen…) son las habituales del sector para un local de comida rápida de calidad, y las ideas de precio y carta vienen de estudios de ingeniería de menús y psicología del consumo: sirven de guía, no sustituyen tu criterio.</p>
@@ -523,10 +540,12 @@
     <div class="kpis" id="es-kpis"></div>
     <p class="aviso es-aviso" id="es-aviso" hidden></p>
     <div class="pestanas" role="tablist">
-      <button type="button" role="tab" data-estab="carta" class="activa">Carta de este local</button>
+      <button type="button" role="tab" data-estab="resumen" class="activa">📊 Resumen</button>
+      <button type="button" role="tab" data-estab="carta">Carta de este local</button>
       <button type="button" role="tab" data-estab="recetas">Recetas (app.oralepadre)</button>
     </div>
-    <div id="es-carta">
+    <div id="es-resumen"></div>
+    <div id="es-carta" hidden>
       <div class="filtros">
         <input type="search" id="es-buscar" placeholder="Buscar producto…" autocomplete="off">
         <select id="es-filtro" aria-label="Origen del coste"><option value="">Todos</option><option value="estimado">Sin coste (estimado)</option><option value="receta">Con receta</option><option value="mano">Puesto a mano</option></select>
@@ -1076,43 +1095,45 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612141055"></script>
-<script src="cache-api.js?v=202612141055"></script>
-<script src="/pedir/acceso.js?v=202612141055"></script>
-<script src="/pedir/plano.js?v=202612141055"></script>
+<script src="/pedir/api.js?v=202612141111"></script>
+<script src="cache-api.js?v=202612141111"></script>
+<script src="/pedir/acceso.js?v=202612141111"></script>
+<script src="/pedir/plano.js?v=202612141111"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612141055"></script>
-<script src="/pedir/factura.js?v=202612141055"></script>
-<script src="sec-plano.js?v=202612141055"></script>
-<script src="gestoria.js?v=202612141055"></script>
-<script src="sec-resumen.js?v=202612141055"></script>
-<script src="sec-facturas.js?v=202612141055"></script>
-<script src="sec-carta.js?v=202612141055"></script>
-<script src="sec-escandallos.js?v=202612141055"></script>
-<script src="sec-recomendaciones.js?v=202612141055"></script>
-<script src="sec-analisis.js?v=202612141055"></script>
-<script src="sec-rentabilidad.js?v=202612141055"></script>
-<script src="sec-gasto.js?v=202612141055"></script>
-<script src="sec-marketing.js?v=202612141055"></script>
-<script src="sec-catering.js?v=202612141055"></script>
-<script src="sec-biblioteca.js?v=202612141055"></script>
-<script src="sec-local.js?v=202612141055"></script>
-<script src="sec-pedidos.js?v=202612141055"></script>
-<script src="sec-reservas.js?v=202612141055"></script>
-<script src="sec-clientes.js?v=202612141055"></script>
-<script src="sec-control.js?v=202612141055"></script>
-<script src="datos-diarios.js?v=202612141055"></script>
-<script src="sec-evolucion.js?v=202612141055"></script>
-<script src="sec-salud.js?v=202612141055"></script>
-<script src="sec-panel.js?v=202612141055"></script>
-<script src="sec-delivery-mes.js?v=202612141055"></script>
-<script src="sec-delivery.js?v=202612141055"></script>
-<script src="sec-promos.js?v=202612141055"></script>
-<script src="sec-informes.js?v=202612141055"></script>
-<script src="sec-resenas.js?v=202612141055"></script>
-<script src="sec-equipo.js?v=202612141055"></script>
-<script src="admin.js?v=202612141055"></script>
-<script src="/pedir/guia.js?v=202612141055"></script>
+<script src="/pedir/ticket.js?v=202612141111"></script>
+<script src="/pedir/factura.js?v=202612141111"></script>
+<script src="sec-plano.js?v=202612141111"></script>
+<script src="gestoria.js?v=202612141111"></script>
+<script src="sec-resumen.js?v=202612141111"></script>
+<script src="sec-facturas.js?v=202612141111"></script>
+<script src="sec-carta.js?v=202612141111"></script>
+<script src="sec-escandallos.js?v=202612141111"></script>
+<script src="sec-recomendaciones.js?v=202612141111"></script>
+<script src="sec-analisis.js?v=202612141111"></script>
+<script src="sec-rentabilidad.js?v=202612141111"></script>
+<script src="sec-gasto.js?v=202612141111"></script>
+<script src="sec-proveedores.js?v=202612141111"></script>
+<script src="sec-marketing.js?v=202612141111"></script>
+<script src="sec-catering.js?v=202612141111"></script>
+<script src="sec-biblioteca.js?v=202612141111"></script>
+<script src="sec-local.js?v=202612141111"></script>
+<script src="sec-pedidos.js?v=202612141111"></script>
+<script src="sec-reservas.js?v=202612141111"></script>
+<script src="sec-clientes.js?v=202612141111"></script>
+<script src="sec-control.js?v=202612141111"></script>
+<script src="datos-diarios.js?v=202612141111"></script>
+<script src="sec-evolucion.js?v=202612141111"></script>
+<script src="sec-salud.js?v=202612141111"></script>
+<script src="sec-panel.js?v=202612141111"></script>
+<script src="moderno.js?v=202612141111"></script>
+<script src="sec-delivery-mes.js?v=202612141111"></script>
+<script src="sec-delivery.js?v=202612141111"></script>
+<script src="sec-promos.js?v=202612141111"></script>
+<script src="sec-informes.js?v=202612141111"></script>
+<script src="sec-resenas.js?v=202612141111"></script>
+<script src="sec-equipo.js?v=202612141111"></script>
+<script src="admin.js?v=202612141111"></script>
+<script src="/pedir/guia.js?v=202612141111"></script>
 </body>
 </html>
 

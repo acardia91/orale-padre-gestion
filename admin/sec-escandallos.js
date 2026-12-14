@@ -15,7 +15,7 @@
   const ALIAS = { 'don hampi': 'don hampi butter', 'nude lady cochinita': 'nude cochinita', 'nude black chancho': 'nude chancho',
                   'tacos don pastor': 'tacos pollo pastor', 'tacos baby cochinita': 'tacos cochinita' };
 
-  let LOCAL, recetas = [], carta = { productos: [], categorias: [] }, costes = {}, PCT = 30, abierto = null, vista = 'carta';
+  let LOCAL, recetas = [], carta = { productos: [], categorias: [] }, costes = {}, PCT = 30, abierto = null, vista = 'resumen';
 
   async function cargar() {
     $('#es-error').hidden = true;
@@ -66,8 +66,42 @@
     $('#es-aviso').hidden = !des;
     $('#es-aviso').innerHTML = des ? `⚠️ ${des} producto${des > 1 ? 's tienen' : ' tiene'} un coste distinto al de su receta actual (la receta ha cambiado en app.oralepadre). <button class="b b-mini" type="button" id="es-actualizar">Actualizar con la receta</button>` : '';
     document.querySelectorAll('[data-estab]').forEach(b => b.classList.toggle('activa', b.dataset.estab === vista));
-    $('#es-carta').hidden = vista !== 'carta'; $('#es-recetas').hidden = vista !== 'recetas';
-    if (vista === 'carta') pintaCarta(F); else pintaRecetas();
+    $('#es-carta').hidden = vista !== 'carta'; $('#es-recetas').hidden = vista !== 'recetas'; $('#es-resumen').hidden = vista !== 'resumen';
+    if (vista === 'carta') pintaCarta(F); else if (vista === 'recetas') pintaRecetas(); else pintaResumen(F);
+  }
+
+  /* ── Resumen visual: cobertura, semáforo de food cost, familias, qué revisar y qué deja más ── */
+  function pintaResumen(F) {
+    const n = t => F.filter(f => f.fuente === t).length, tot = F.length || 1;
+    const pr = n('receta') * 100 / tot, pm = n('mano') * 100 / tot;
+    const real = F.filter(f => f.fuente !== 'estimado' && f.p.precio);
+    const tramos = [['< 25 %', f => f.fc < 25, 'var(--nopal)'], ['25–30 %', f => f.fc >= 25 && f.fc < 30, '#7DB46C'], ['30–35 %', f => f.fc >= 30 && f.fc < 35, 'var(--oro)'], ['> 35 %', f => f.fc >= 35, 'var(--mal)']];
+    const maxT = Math.max(1, ...tramos.map(([, t]) => real.filter(t).length));
+    const cats = {}; real.forEach(f => { const c = f.cat ? f.cat.nombre : 'Otros'; if (/promo|3x2/i.test(c)) return; const o = cats[c] = cats[c] || { n: 0, coste: 0, base: 0 }; o.n++; o.coste += f.coste; o.base += f.p.precio / 1.1; });
+    const fam = Object.entries(cats).map(([c, o]) => [c, o.coste * 100 / o.base, o.n]).sort((a, b) => b[1] - a[1]);
+    const obj = f => Math.ceil(f.coste / 0.30 * 1.1 / 10) * 10;
+    const caros = real.filter(f => f.fc > 32).sort((a, b) => b.fc - a.fc).slice(0, 6);
+    const dejan = real.slice().sort((a, b) => b.margen - a.margen).slice(0, 6);
+    const sin = F.filter(f => f.fuente === 'estimado');
+    const item = (f, der) => `<button type="button" class="es-item" data-esir="${esc(f.p.id)}"><span><b>${esc(f.p.nombre)}</b><small>${esc(f.cat ? f.cat.nombre : '')} · ${euros(f.p.precio || 0)}</small></span>${der}</button>`;
+    const col = fc => fc > 35 ? 'var(--mal)' : fc > 30 ? 'var(--oro)' : 'var(--nopal)';
+    $('#es-resumen').innerHTML = `<div class="es-dash">
+      <div class="panel es-cob"><h2>¿Cuánto está escandallado?</h2>
+        <div class="es-donut" style="--a:${pr}%;--b:${pr + pm}%"><div><b>${Math.round(pr + pm)} %</b><small>con coste real</small></div></div>
+        <ul class="es-ley"><li><i style="background:var(--nopal)"></i>Con receta <b>${n('receta')}</b></li><li><i style="background:var(--azul)"></i>Puesto a mano <b>${n('mano')}</b></li><li><i style="background:#E4DCD6"></i>Sin coste <b>${n('estimado')}</b></li></ul></div>
+      <div class="panel"><h2>Semáforo de food cost</h2><p class="nota">Cuántos productos caen en cada franja (objetivo 28–32 %)</p>
+        <div class="es-semaforo">${tramos.map(([t, fn, c]) => { const k = real.filter(fn).length; return `<div><span style="height:${Math.max(4, k * 100 / maxT)}%;background:${c}"><b>${k}</b></span><small>${t}</small></div>`; }).join('')}</div></div>
+      <div class="panel"><h2>Food cost por familia</h2><div class="es-fams">${fam.map(([c, fc, k]) => `<div><span>${esc(c)} <small>${k}</small></span><i><u style="width:${Math.min(100, fc * 2)}%;background:${col(fc)}"></u><em style="left:60%"></em></i><b style="color:${col(fc)}">${num(fc, 1)} %</b></div>`).join('') || '<p class="nota">Aún no hay costes.</p>'}</div>
+        <p class="nota">La rayita marca el 30 %.</p></div>
+    </div>
+    <div class="es-dash es-dash-3">
+      <div class="panel"><h2>🔺 Revisar precio o ración</h2><p class="nota">Food cost por encima del 32 %. A la derecha, el precio que lo dejaría en el 30 %.</p>
+        <div class="es-items">${caros.map(f => item(f, `<em class="es-fc" style="background:${col(f.fc)}">${num(f.fc, 1)} %</em><strong>→ ${euros(obj(f))}</strong>`)).join('') || '<p class="nota">🎉 Ningún producto pasa del 32 %.</p>'}</div></div>
+      <div class="panel"><h2>💰 Los que más dejan</h2><p class="nota">Margen por unidad sin IVA: los que conviene empujar.</p>
+        <div class="es-items">${dejan.map(f => item(f, `<em class="es-fc" style="background:${col(f.fc)}">${num(f.fc, 1)} %</em><strong>${euros(f.margen)}</strong>`)).join('')}</div></div>
+      <div class="panel"><h2>📝 Falta su coste</h2><p class="nota">${sin.length} producto${sin.length === 1 ? '' : 's'} se estiman al ${PCT} %. Toca uno para ponerle receta o coste.</p>
+        <div class="es-chips">${sin.slice(0, 18).map(f => `<button type="button" class="es-chip" data-esir="${esc(f.p.id)}">${esc(f.p.nombre)}</button>`).join('')}${sin.length > 18 ? `<button type="button" class="es-chip es-chip-mas">+${sin.length - 18} más</button>` : ''}${!sin.length ? '<p class="nota">🎉 Todo tiene coste.</p>' : ''}</div></div>
+    </div>`;
   }
 
   const ETQ = { receta: '<span class="tag verde">Receta</span>', mano: '<span class="tag">A mano</span>', estimado: '<span class="tag rojo">Estimado</span>' };
@@ -135,6 +169,8 @@
   $('#es-recargar').onclick = () => cargar();
   document.addEventListener('click', e => {
     if (!e.target.closest('[data-sec="escandallos"]')) return;
+    const ir = e.target.closest('[data-esir]'); if (ir) { vista = 'carta'; abierto = ir.dataset.esir; $('#es-filtro').value = ''; $('#es-buscar').value = ''; pinta(); const tr = document.querySelector(`tr[data-ep="${CSS.escape(abierto)}"]`); if (tr) tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const tb = e.target.closest('.es-chip-mas'); if (tb) { vista = 'carta'; $('#es-filtro').value = 'estimado'; pinta(); return; }
     if (e.target.id === 'es-actualizar') {
       const L = filas().filter(f => f.desfase).map(f => ({ producto: f.p.id, coste: f.r.coste, fuente: 'escandallo: ' + f.r.nombre }));
       if (confirm(`Se actualizarán ${L.length} costes con la receta actual. ¿Seguir?`)) guarda(L);

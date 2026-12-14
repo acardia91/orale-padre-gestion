@@ -5,7 +5,7 @@
    · Datos que casi no cambian (carta, costes, local, escandallos, ajustes, documentos…): 10 minutos.
    · Lo demás: 10 minutos si el periodo ya terminó y 1 minuto si incluye hoy (ventas en curso).
    · Cualquier escritura (guardar, borrar, cambiar…) vacía la caché, para no enseñar nada viejo después de un cambio.
-   Recargar la página también la vacía. */
+   Recargar la página vacía la memoria, pero no la copia del navegador (ver abajo). */
 (function () {
   'use strict';
   const api = window.OP && window.OP.api; if (!api) return;
@@ -18,6 +18,25 @@
   // Lecturas que no deben vaciar la caché aunque no estén en la lista (sesión y consultas sueltas)
   const NEUTRAS = new Set(['sesion', 'modo', 'clienteActual', 'estadoPedido', 'turnoActual', 'ultimoCierre', 'resumenCaja', 'cuentasAbiertas', 'pedidosDelDia', 'ticketsDelDia', 'movimientosCaja', 'auditoria', 'historialCliente', 'ticketPorRef', 'verReserva', 'horasReserva', 'mesaQR', 'estadoPagoMesa', 'localesConPedidos']);
   const C = new Map();
+  // ── Segunda capa en el navegador (IndexedDB), para que al volver a entrar no se descargue todo otra vez:
+  //    · periodos ya cerrados (todas las fechas antes de hoy): 6 h si acaban en los últimos 3 días (Uber, Glovo y Last App
+  //      aún pueden completar ese día) y 3 días si son más antiguos;
+  //    · datos estables (carta, costes…): se enseñan al momento y se refrescan por detrás si tienen más de 10 minutos.
+  //    Separado por modo (demo / real); se borra entero al guardar cualquier cosa y al salir.
+  const MODO = /[?&]demo\b/.test(location.search) ? 'demo' : 'real';
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise(res => { try { const r = indexedDB.open('op-admin-cache', 1); r.onupgradeneeded = () => r.result.createObjectStore('r');
+    r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } }));
+  const idb = (modo, k, v) => db().then(d => new Promise(res => { if (!d) return res(null); try { const t = d.transaction('r', modo); const st = t.objectStore('r');
+    const q = modo === 'readonly' ? st.get(k) : v === undefined ? st.clear() : st.put(v, k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }));
+  const leeP = k => idb('readonly', k), guardaP = (k, v) => idb('readwrite', k, v), vaciaP = () => idb('readwrite', null);
+  const DIA = 86400000;
+  const persiste = (m, args) => {
+    if (ESTABLES.has(m)) return 12 * 3600000;
+    const fechas = args.filter(a => typeof a === 'string' && /^\d{4}-\d{2}-\d{2}/.test(a)).map(a => a.slice(0, 10));
+    if (!fechas.length || !fechas.every(f => f < hoy())) return 0;
+    const ult = fechas.sort().pop(); return (new Date(hoy()) - new Date(ult)) / DIA <= 3 ? 6 * 3600000 : 3 * DIA;
+  };
   const hoy = () => new Date().toLocaleDateString('sv-SE');
   const ttl = (m, args) => {
     if (ESTABLES.has(m)) return 600000;
@@ -30,14 +49,19 @@
       api[m] = function (...args) {
         const k = m + '|' + JSON.stringify(args); const h = C.get(k);
         if (h && Date.now() - h.t < h.ttl) return h.p;
-        const p = Promise.resolve(fn.apply(api, args));
+        const vida = persiste(m, args), kp = MODO + '|' + k;
+        const fresco = () => Promise.resolve(fn.apply(api, args)).then(v => { if (vida) guardaP(kp, { v, t: Date.now() }); return v; });
+        const p = !vida ? fresco() : leeP(kp).then(g => {
+          if (!g || Date.now() - g.t > vida) return fresco();
+          if (ESTABLES.has(m) && Date.now() - g.t > 600000) { const q = fresco(); C.set(k, { p: q, t: Date.now(), ttl: ttl(m, args) }); q.catch(() => {}); }
+          return g.v; });
         C.set(k, { p, t: Date.now(), ttl: ttl(m, args) });
         p.catch(() => C.delete(k));
         return p;
       };
     } else if (!NEUTRAS.has(m)) {
-      api[m] = function (...args) { C.clear(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); return fn.apply(api, args); };
+      api[m] = function (...args) { C.clear(); vaciaP(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); return fn.apply(api, args); };
     }
   });
-  window.OP.limpiarCache = () => { C.clear(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); };
+  window.OP.limpiarCache = () => { C.clear(); vaciaP(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); };
 })();
