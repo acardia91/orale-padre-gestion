@@ -13,7 +13,7 @@
 
   async function serieDiaria(ids, desde, hasta) {
     const k = ids.slice().sort().join(',') + '|' + desde + '|' + hasta;
-    if (cache.has(k)) return cache.get(k);
+    const h = cache.get(k); if (h && Date.now() - h.t < (hasta < new Date().toLocaleDateString('sv-SE') ? 600000 : 60000)) return h.p;
     const p = (async () => {
       const [locales, deliv] = await Promise.all([
         Promise.all(ids.map(async id => ({ id, dias: await api.analisisDiario(id, desde, masUno(hasta)).catch(() => []) }))),
@@ -41,10 +41,11 @@
       });
       return out;
     })();
-    cache.set(k, p);
+    cache.set(k, { p, t: Date.now() });
     p.catch(() => cache.delete(k));
     return p;
   }
   window.OP.serieDiaria = serieDiaria;
+  window.OP.limpiarSerie = () => cache.clear();
   window.OP.masUnDia = masUno;
 })();
