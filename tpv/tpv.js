@@ -285,6 +285,10 @@
     const d = $('#dlg-qr'), lista = mesasConQR();
     $('#qr-mesa').innerHTML = lista.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join('');
     $('#qr-todas').textContent = `Todas las mesas (${lista.length})`;
+    const carta = OP.cartaQr && OP.cartaQr(LOCAL);   // Tomares: el QR general es el de su carta
+    $('#qr-pedir-t').textContent = carta ? 'QR de la carta' : 'QR para pedir y recoger';
+    $('#qr-pedir-n').textContent = carta ? 'Lleva a la carta de ' + nombreLocal() + ' (' + carta.replace('https://www.', '') + '): para barra, ventanilla, mesas o flyers.' : 'Lleva a la carta para pedir para llevar (barra, ventana, flyers).';
+    $('#qr-pedir').textContent = carta ? 'Imprimir QR de la carta' : 'Imprimir QR para recoger';
     $('#qr-todas').disabled = $('#qr-una').disabled = !lista.length;
     $('#qr-como').textContent = OP.tieneTermica() ? 'Salen por la ticketera, un ticket por mesa.' : 'Esta tablet no tiene ticketera: se abren hojas A6 para imprimir en papel.';
     const av = $('#qr-aviso');
