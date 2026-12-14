@@ -16,6 +16,12 @@
                   'tacos don pastor': 'tacos pollo pastor', 'tacos baby cochinita': 'tacos cochinita' };
 
   let LOCAL, recetas = [], carta = { productos: [], categorias: [] }, costes = {}, PCT = 30, abierto = null, vista = 'resumen';
+  // Canal con el que se miran precio, food cost y margen: en Uber/Glovo el precio es más alto pero se paga comisión.
+  let CANAL = 'local', PC = null, AJ = {};
+  const NOMC = { local: 'Sala', uber: 'Uber Eats', glovo: 'Glovo' };
+  // Comisión normal del canal (la de Delivery → Ajustes; 30 % si no está puesta). La carencia de Glovo no cuenta aquí:
+  // el margen de un plato se mira con la comisión de siempre.
+  const comDe = c => c === 'local' ? 0 : (Number((AJ[c] || {}).comision_pct) > 0 ? Number(AJ[c].comision_pct) : 30);
 
   async function cargar() {
     $('#es-error').hidden = true;
@@ -24,7 +30,8 @@
       api.escandallosDetalle().catch(e => { $('#es-error').textContent = 'No se han podido leer los escandallos: ' + mensajeError(e); $('#es-error').hidden = false; return []; }),
       api.carta(LOCAL), api.costes(LOCAL).catch(() => ({})), api.ajustesDelivery().catch(() => ({}))]);
     carta.productos = carta.productos || []; carta.categorias = carta.categorias || [];
-    PCT = Number(aj.coste_pct_sin_detalle) > 0 ? Number(aj.coste_pct_sin_detalle) : 30;
+    PCT = Number(aj.coste_pct_sin_detalle) > 0 ? Number(aj.coste_pct_sin_detalle) : 30; AJ = aj || {};
+    PC = await window.OP.preciosCanal([LOCAL], 60).catch(() => null);
     pinta();
   }
   const porNombre = () => new Map(recetas.map(r => [norm(r.nombre), r]));
@@ -45,9 +52,13 @@
         let coste, fuente;
         if (c) { coste = c.coste; fuente = /^escandallo/.test(c.fuente || '') ? 'receta' : 'mano'; }
         else { coste = Math.round((p.precio || 0) / 1.1 * PCT / 100); fuente = 'estimado'; }
-        const base = (p.precio || 0) / 1.1;
+        // El coste no cambia de canal; el precio sí (el real cobrado en delivery, o el de sala × recargo medio).
+        const pcn = PC ? PC.precioCanal(p.nombre, CANAL, p.precio || 0) : { cent: p.precio || 0, real: CANAL === 'local' };
+        const com = comDe(CANAL);
+        const base = pcn.cent / 1.1;
         const desfase = c && r && r.coste > 0 && fuente === 'receta' && Math.abs(r.coste - c.coste) >= 5;
-        return { p, r, coste, fuente, fc: base ? coste * 100 / base : 0, margen: Math.round(base - coste), desfase, cat: catDe(p.id) };
+        return { p, r, coste, fuente, fc: base ? coste * 100 / base : 0, margen: Math.round(base * (1 - com / 100) - coste), desfase, cat: catDe(p.id),
+          precio: pcn.cent, precioReal: pcn.real, com };
       });
   }
 
@@ -61,7 +72,9 @@
       k('Productos en carta', F.length, `${recetas.length} recetas en app.oralepadre`) +
       k('Con coste de receta', n('receta'), `${n('mano')} con coste puesto a mano`) +
       k('Sin coste', n('estimado'), `se estiman al ${PCT} % del precio sin IVA`, n('estimado') ? 'alerta' : '') +
-      k('Food cost medio', conCoste.length ? `${num(fcMedio, 1)} %` : '—', 'de los que tienen coste real (objetivo ≤ 30 %)');
+      k('Food cost medio' + (CANAL === 'local' ? '' : ' · ' + NOMC[CANAL]), conCoste.length ? `${num(fcMedio, 1)} %` : '—', CANAL === 'local' ? 'de los que tienen coste real (objetivo ≤ 30 %)' : `sobre el precio de ${NOMC[CANAL]}; además paga ${num(comDe(CANAL), 1)} % de comisión${CANAL === 'glovo' && AJ.glovo && AJ.glovo.sin_comision ? ' (sin contar la carencia a 0 %)' : ''}`);
+    const sel = $('#es-canal'); if (sel) sel.innerHTML = `<span>Ver precios y márgenes de:</span>` + ['local', 'uber', 'glovo'].map(c => `<button type="button" class="b b-mini ${CANAL === c ? 'activa' : ''}" data-escanal="${c}">${NOMC[c]}</button>`).join('') +
+      (CANAL !== 'local' && PC ? `<small class="nota">${esc(window.OP.textoRecargo(PC))}. ≈ = precio estimado con ese recargo (sin ventas de ese producto).</small>` : '');
     const des = F.filter(f => f.desfase).length;
     $('#es-aviso').hidden = !des;
     $('#es-aviso').innerHTML = des ? `⚠️ ${des} producto${des > 1 ? 's tienen' : ' tiene'} un coste distinto al de su receta actual (la receta ha cambiado en app.oralepadre). <button class="b b-mini" type="button" id="es-actualizar">Actualizar con la receta</button>` : '';
@@ -77,13 +90,13 @@
     const real = F.filter(f => f.fuente !== 'estimado' && f.p.precio);
     const tramos = [['< 25 %', f => f.fc < 25, 'var(--nopal)'], ['25–30 %', f => f.fc >= 25 && f.fc < 30, '#7DB46C'], ['30–35 %', f => f.fc >= 30 && f.fc < 35, 'var(--oro)'], ['> 35 %', f => f.fc >= 35, 'var(--mal)']];
     const maxT = Math.max(1, ...tramos.map(([, t]) => real.filter(t).length));
-    const cats = {}; real.forEach(f => { const c = f.cat ? f.cat.nombre : 'Otros'; if (/promo|3x2/i.test(c)) return; const o = cats[c] = cats[c] || { n: 0, coste: 0, base: 0 }; o.n++; o.coste += f.coste; o.base += f.p.precio / 1.1; });
+    const cats = {}; real.forEach(f => { const c = f.cat ? f.cat.nombre : 'Otros'; if (/promo|3x2/i.test(c)) return; const o = cats[c] = cats[c] || { n: 0, coste: 0, base: 0 }; o.n++; o.coste += f.coste; o.base += f.precio / 1.1; });
     const fam = Object.entries(cats).map(([c, o]) => [c, o.coste * 100 / o.base, o.n]).sort((a, b) => b[1] - a[1]);
     const obj = f => Math.ceil(f.coste / 0.30 * 1.1 / 10) * 10;
     const caros = real.filter(f => f.fc > 32).sort((a, b) => b.fc - a.fc).slice(0, 6);
     const dejan = real.slice().sort((a, b) => b.margen - a.margen).slice(0, 6);
     const sin = F.filter(f => f.fuente === 'estimado');
-    const item = (f, der) => `<button type="button" class="es-item" data-esir="${esc(f.p.id)}"><span><b>${esc(f.p.nombre)}</b><small>${esc(f.cat ? f.cat.nombre : '')} · ${euros(f.p.precio || 0)}</small></span>${der}</button>`;
+    const item = (f, der) => `<button type="button" class="es-item" data-esir="${esc(f.p.id)}"><span><b>${esc(f.p.nombre)}</b><small>${esc(f.cat ? f.cat.nombre : '')} · ${f.precioReal ? '' : '≈ '}${euros(f.precio || 0)}</small></span>${der}</button>`;
     const col = fc => fc > 35 ? 'var(--mal)' : fc > 30 ? 'var(--oro)' : 'var(--nopal)';
     $('#es-resumen').innerHTML = `<div class="es-dash">
       <div class="panel es-cob"><h2>¿Cuánto está escandallado?</h2>
@@ -108,10 +121,10 @@
   function pintaCarta(F) {
     const q = $('#es-buscar').value.trim().toLowerCase(); const fil = $('#es-filtro').value;
     const L = F.filter(f => (!q || f.p.nombre.toLowerCase().includes(q)) && (!fil || f.fuente === fil));
-    $('#es-tabla').innerHTML = `<thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">Coste</th><th class="num">Food cost</th><th class="num">Margen</th><th>Origen</th></tr></thead><tbody>` +
+    $('#es-tabla').innerHTML = `<thead><tr><th>Producto</th><th class="num">Precio${CANAL === 'local' ? '' : ' ' + NOMC[CANAL]}</th><th class="num">Coste</th><th class="num">Food cost</th><th class="num">${CANAL === 'local' ? 'Margen' : 'Margen tras comisión'}</th><th>Origen</th></tr></thead><tbody>` +
       (L.map(f => `<tr data-ep="${esc(f.p.id)}" class="${f.fuente === 'estimado' ? 'es-sin' : ''}${abierto === f.p.id ? ' es-abierta' : ''}">
           <td><b>${esc(f.p.nombre)}</b><small>${esc(f.cat ? f.cat.nombre : '')}${f.r ? ` · receta «${esc(f.r.nombre)}»` : ''}</small></td>
-          <td class="num">${euros(f.p.precio || 0)}</td>
+          <td class="num">${f.precioReal ? '' : '≈ '}${euros(f.precio || 0)}${CANAL !== 'local' ? `<small>sala ${euros(f.p.precio || 0)}</small>` : ''}</td>
           <td class="num">${f.fuente === 'estimado' ? '≈ ' : ''}${euros(f.coste)}</td>
           <td class="num"><small class="${f.fc > 33 ? 'fc-mal' : 'fc-bien'}" style="display:inline">${num(f.fc, 1)} %</small></td>
           <td class="num">${f.fuente === 'estimado' ? '≈ ' : ''}${euros(f.margen)}</td>
@@ -169,6 +182,7 @@
   $('#es-recargar').onclick = () => cargar();
   document.addEventListener('click', e => {
     if (!e.target.closest('[data-sec="escandallos"]')) return;
+    const cn = e.target.closest('[data-escanal]'); if (cn) { CANAL = cn.dataset.escanal; pinta(); return; }
     const ir = e.target.closest('[data-esir]'); if (ir) { vista = 'carta'; abierto = ir.dataset.esir; $('#es-filtro').value = ''; $('#es-buscar').value = ''; pinta(); const tr = document.querySelector(`tr[data-ep="${CSS.escape(abierto)}"]`); if (tr) tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     const tb = e.target.closest('.es-chip-mas'); if (tb) { vista = 'carta'; $('#es-filtro').value = 'estimado'; pinta(); return; }
     if (e.target.id === 'es-actualizar') {

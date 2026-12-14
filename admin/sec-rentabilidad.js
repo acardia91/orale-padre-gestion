@@ -104,19 +104,35 @@
       const cm = c.compras && +c.compras[mes]; if (cm) compras += cm * 100; else hayCompras = false;
       tarjetaPct = Math.max(tarjetaPct, +(c.tarjeta_pct ?? 0.5)); if (c.envase_eur != null && c.envase_eur !== '') envaseEur = +c.envase_eur; });
     // Producto: compras del mes si están apuntadas en todos los locales; si no, coste de escandallo + estimación.
-    const prodEst = T.coste + Math.max(0, V.local - sin(T.conCoste)) * PCT / 100 + V.deliv * PCT / 100;
+    // En delivery la carta va más cara: su coste de producto se calcula sobre el precio de sala
+    // (ventas ÷ recargo medido) con el mismo food cost que sale en local.
+    const PCn = await window.OP.preciosCanal(ids(), 60).catch(() => null);
+    const rU = PCn ? PCn.recargo.uber : 1, rG = PCn ? PCn.recargo.glovo : 1;
+    const prodLocal = T.coste + Math.max(0, V.local - sin(T.conCoste)) * PCT / 100;
+    const fcSala = V.local ? prodLocal * 100 / V.local : PCT;
+    const prodU = V.uber / rU * fcSala / 100, prodG = V.glovo / rG * fcSala / 100;
+    const prodEst = prodLocal + prodU + prodG;
     const producto = hayCompras && compras ? compras : prodEst;
+    const kProd = prodEst ? producto / prodEst : 1;   // si hay compras reales, se reparten en la misma proporción
     const comU = T.uConNeto ? sin(T.uConNeto - T.uNeto) + Math.max(0, V.uber - sin(T.uConNeto)) * AJ.uber.comision_pct / 100 : V.uber * AJ.uber.comision_pct / 100;
     const comG = T.comG ? sin(T.comG) : Math.max(0, V.glovo - sin(T.glovoCar)) * AJ.glovo.comision_pct / 100;
     const promosDel = (T.uConNeto ? 0 : sin(T.promosU)) + sin(T.promosG) + T.anunciosG + (T.uConNeto ? 0 : T.anunciosU);
-    const envases = (T.n.uber + T.n.glovo) * 100 * (envaseEur != null ? envaseEur : ((AJ.uber.envase_eur || 0.5) + (AJ.glovo.envase_eur || 0.5)) / 2);
+    const envU = T.n.uber * 100 * (envaseEur != null ? envaseEur : (AJ.uber.envase_eur ?? 0.5)), envG = T.n.glovo * 100 * (envaseEur != null ? envaseEur : (AJ.glovo.envase_eur ?? 0.5));
+    const envases = envU + envG;
     const tarjeta = T.local * 0.7 * tarjetaPct / 100;
     const variables = producto + comU + comG + envases + tarjeta + promosDel;
     const fijos = Object.values(F).reduce((a, b) => a + b, 0);
     const margenC = V.total - variables, resultado = margenC - fijos;
     const mcPct = pc(margenC, V.total);
     const equilibrio = mcPct > 0 ? fijos / (mcPct / 100) : 0;
-    ULT = { V, T, F, producto, prodEst, compras: hayCompras && compras, comU, comG, promosDel, envases, tarjeta, variables, fijos, margenC, resultado, equilibrio, dias, diasMes, parte, hayFijos, PCT };
+    const promU = (T.uConNeto ? 0 : sin(T.promosU) + T.anunciosU), promG = sin(T.promosG) + T.anunciosG;
+    const C = {   // cuenta separada por canal (los fijos no son de ningún canal: se reparten sólo si se pide)
+      local: { v: V.local, prod: prodLocal * kProd, com: 0, env: 0, prom: 0, tarj: tarjeta, n: T.n.local },
+      uber: { v: V.uber, prod: prodU * kProd, com: comU, env: envU, prom: promU, tarj: 0, n: T.n.uber, r: rU },
+      glovo: { v: V.glovo, prod: prodG * kProd, com: comG, env: envG, prom: promG, tarj: 0, n: T.n.glovo, r: rG } };
+    Object.values(C).forEach(c => { c.var = c.prod + c.com + c.env + c.prom + c.tarj; c.mc = c.v - c.var; });
+    const rDel = V.deliv ? V.deliv / (V.uber / rU + V.glovo / rG) : 1;
+    ULT = { V, T, F, producto, prodEst, compras: hayCompras && compras, comU, comG, promosDel, envases, tarjeta, variables, fijos, margenC, resultado, equilibrio, dias, diasMes, parte, hayFijos, PCT, C, PCn, rDel, fcSala };
     pintaCuenta();
   }
 
@@ -161,7 +177,7 @@
       ${fila('Local (sala, web y Last App)', V.local, null, `${U.T.n.local} tickets`, true)}${fila('Uber Eats', V.uber, null, `${U.T.n.uber} pedidos`, true)}${fila('Glovo', V.glovo, null, `${U.T.n.glovo} pedidos`, true)}
       <tr class="rt-total"><td><b>Total ventas</b></td><td class="num"><b>${eur0(tot)}</b></td><td class="num">100 %</td><td></td><td></td></tr>
       <tr class="rt-tit"><td colspan="5">Costes variables (suben y bajan con lo que vendes)</td></tr>
-      ${fila('Producto (materia prima)', U.producto, 'producto', U.compras ? 'Compras del mes apuntadas' : `Estimado: escandallos + ${U.PCT} % en lo que no tiene coste · <a href="#" data-rttab="costes">apunta las compras reales</a>`)}
+      ${fila('Producto (materia prima)', U.producto, 'producto', U.compras ? 'Compras del mes apuntadas' : `Estimado: escandallos + ${U.PCT} % en lo que no tiene coste; el delivery, al precio de sala · <a href="#" data-rttab="costes">apunta las compras reales</a>`)}
       ${fila('Comisiones Uber Eats', U.comU, null, V.uber ? `${p1(pc(U.comU, V.uber))} % de lo vendido en Uber` : '', true)}
       ${fila('Comisiones Glovo', U.comG, null, V.glovo ? `${p1(pc(U.comG, V.glovo))} % de lo vendido en Glovo` : '', true)}
       ${fila('Comisiones delivery (total)', U.comU + U.comG, 'comisiones', V.deliv ? `${p1(pc(U.comU + U.comG, V.deliv))} % de lo vendido en delivery` : '')}
@@ -179,6 +195,8 @@
         ${fila('Resultado antes de impuestos (EBITDA)', U.resultado, 'resultado', 'Sin amortizaciones ni impuesto de sociedades')}` : ''}
       </tbody></table></div></div>`;
 
+    html += panelCanales();
+
     // Simulador
     html += `<div class="panel rt-sim"><div class="panel-cab"><h2>¿Y si…? Simulador</h2><span class="nota">Mueve las palancas y mira cómo cambia el resultado del mes</span></div>
       <div class="rt-sim-ctrl">
@@ -195,6 +213,39 @@
     simula();
   }
 
+  /* Sala, Uber y Glovo por separado (o juntos). En delivery la carta va más cara, así que el coste
+     de producto de cada pedido es el mismo que en sala pero sobre un precio mayor; a cambio paga
+     comisión, envases y promos. Los fijos se pueden repartir por ventas para ver el resultado de cada canal. */
+  let VCANAL = 'separados', FIJOS_CANAL = false;
+  function panelCanales() {
+    const U = ULT; if (!U || !U.C) return '';
+    const C = U.C, tot = U.V.total; const cols = VCANAL === 'separados' ? ['local', 'uber', 'glovo'] : ['local', 'deliv'];
+    const g = k => k === 'deliv' ? ['uber', 'glovo'].reduce((o, c) => { Object.keys(C[c]).forEach(x => { if (typeof C[c][x] === 'number' && x !== 'r') o[x] = (o[x] || 0) + C[c][x]; }); return o; }, {}) : C[k];
+    const NOM = { local: 'Sala, web y Last App', uber: 'Uber Eats', glovo: 'Glovo', deliv: 'Delivery (Uber + Glovo)' };
+    const fijoDe = c => FIJOS_CANAL && U.hayFijos && tot ? U.fijos * c.v / tot : 0;
+    const celda = (c, x, signo = '−') => `<td class="num">${c[x] ? (signo + ' ' + eur0(c[x])) : '—'}${c.v && c[x] ? `<small>${p1(pc(c[x], c.v))} %</small>` : ''}</td>`;
+    const filaC = (t, x, nota) => `<tr><td>${t}${nota ? `<small>${nota}</small>` : ''}</td>${cols.map(k => celda(g(k), x)).join('')}${celda({ v: tot, [x]: cols.reduce((s, k) => s + (g(k)[x] || 0), 0) }, x)}</tr>`;
+    const rec = U.PCn ? window.OP.textoRecargo(U.PCn) : '';
+    const total = { v: tot, mc: U.margenC };
+    return `<div class="panel rt-canales"><div class="panel-cab"><h2>Cada canal por separado</h2>
+        <div class="seg rt-seg" role="group" aria-label="Cómo ver los canales">
+          <button type="button" data-rtcanal="separados" class="b b-mini ${VCANAL === 'separados' ? 'activa' : ''}">Sala · Uber · Glovo</button>
+          <button type="button" data-rtcanal="juntos" class="b b-mini ${VCANAL === 'juntos' ? 'activa' : ''}">Sala · Delivery</button>
+          <button type="button" data-rtfijos="1" class="b b-mini ${FIJOS_CANAL ? 'activa' : ''}" ${U.hayFijos ? '' : 'disabled title="Pon antes tus costes fijos"'}>${FIJOS_CANAL ? '✓ ' : ''}Repartir fijos</button></div></div>
+      <div class="tabla-wrap"><table class="tabla rt-tabla rt-tcanal"><thead><tr><th></th>${cols.map(k => `<th class="num">${NOM[k]}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
+        <tr><td><b>Ventas sin IVA</b></td>${cols.map(k => { const c = g(k); return `<td class="num"><b>${eur0(c.v || 0)}</b><small>${p1(pc(c.v, tot))} % del total · ${c.n || 0} ${k === 'local' ? 'tickets' : 'pedidos'}</small></td>`; }).join('')}<td class="num"><b>${eur0(tot)}</b></td></tr>
+        ${filaC('Producto', 'prod', 'Mismo coste por plato en todos los canales')}
+        ${filaC('Comisión de la plataforma', 'com')}
+        ${filaC('Envases y bolsas', 'env')}
+        ${filaC('Promos y anuncios', 'prom')}
+        ${filaC('Comisión de tarjeta', 'tarj')}
+        <tr class="rt-total"><td><b>Margen de contribución</b><small>Lo que deja cada canal para pagar los fijos</small></td>${cols.map(k => { const c = g(k); return `<td class="num"><b class="${c.mc >= 0 ? 'txt-bien' : 'txt-mal'}">${eur0(c.mc || 0)}</b><small>${p1(pc(c.mc, c.v))} %${c.n ? ' · ' + euros(Math.round(c.mc / c.n)) + ' por ' + (k === 'local' ? 'ticket' : 'pedido') : ''}</small></td>`; }).join('')}<td class="num"><b>${eur0(U.margenC)}</b><small>${p1(pc(U.margenC, tot))} %</small></td></tr>
+        ${FIJOS_CANAL && U.hayFijos ? `<tr><td>Fijos repartidos<small>En proporción a lo que vende cada canal</small></td>${cols.map(k => { const c = g(k); return `<td class="num">− ${eur0(fijoDe(c))}</td>`; }).join('')}<td class="num">− ${eur0(U.fijos)}</td></tr>
+        <tr class="rt-total"><td><b>Resultado del canal</b></td>${cols.map(k => { const c = g(k); const r = c.mc - fijoDe(c); return `<td class="num"><b class="${r >= 0 ? 'txt-bien' : 'txt-mal'}">${eur0(r)}</b><small>${p1(pc(r, c.v))} %</small></td>`; }).join('')}<td class="num"><b>${eur0(U.resultado)}</b><small>${p1(pc(U.resultado, tot))} %</small></td></tr>` : ''}
+      </tbody></table></div>
+      <p class="nota">${rec ? `Precio en delivery: ${esc(rec)} (lo cobrado por producto en los últimos 60 días frente a la carta del local). ` : ''}Por eso el food cost de delivery sale más bajo (${p1(pc(g('uber').prod + g('glovo').prod, U.V.deliv))} % frente a ${p1(pc(C.local.prod, C.local.v))} % en sala): el plato cuesta lo mismo, pero se vende más caro. A cambio paga comisión, envases y promos.</p></div>`;
+  }
+
   function simula() {
     const U = ULT; if (!U || !$('#rt-sim-res')) return;
     const fmtS = { precio: v => `+${p1(v)} %`, fc: v => `−${p1(v)} pt`, ventas: v => `${v >= 0 ? '+' : ''}${v} %`, delivery: v => `${v} %` };
@@ -202,7 +253,7 @@
     const vol = 1 + SIM.ventas / 100, pr = 1 + SIM.precio / 100;
     const mover = U.V.deliv * SIM.delivery / 100;   // ventas de delivery que se hacen en local (sin comisión ni envase)
     const comPct = U.V.deliv ? (U.comU + U.comG + U.envases + U.promosDel) / U.V.deliv : 0;
-    const V2 = U.V.total * vol * pr;
+    const V2 = (U.V.total - mover + mover / (U.rDel || 1)) * vol * pr;   // en sala se cobra el precio de sala, más bajo
     const prodPct = pc(U.producto, U.V.total) - SIM.fc;
     const prod2 = U.V.total * vol * prodPct / 100;   // la subida de precio no sube el coste
     const var2 = prod2 + (U.V.deliv - mover) * vol * comPct + U.tarjeta * vol * pr;
@@ -343,6 +394,9 @@
       (DOCS[local] = DOCS[local] || { subidas: [] }).subidas.push(r); await precios(); } catch (ex) { alert(mensajeError(ex)); }
   });
   document.addEventListener('click', async e => {
+    const vc = e.target.closest && e.target.closest('[data-rtcanal],[data-rtfijos]');
+    if (vc && vc.closest('[data-sec="rentabilidad"]')) { if (vc.dataset.rtcanal) VCANAL = vc.dataset.rtcanal; else FIJOS_CANAL = !FIJOS_CANAL;
+      const box = document.querySelector('.rt-canales'); if (box) box.outerHTML = panelCanales(); return; }
     const t = e.target.closest && e.target.closest('[data-rttab]');
     if (t && t.closest('[data-sec="rentabilidad"]')) { e.preventDefault(); tab = t.dataset.rttab; cargar(); return; }
     const b = e.target.closest && e.target.closest('[data-rtborra]'); if (!b) return;

@@ -28,7 +28,11 @@
     [/sin gluten/, 'sevilla-este', 139.0, 92.3, 'Morillo (lo que paga Tomares)'],
   ];
 
-  let LOCAL, LOCALES = [], periodo = '28', FICHAS = {}, PCT = 30, canalSel = '';
+  let LOCAL, LOCALES = [], periodo = '28', FICHAS = {}, PCT = 30, canalSel = '', RC = null;
+  // Lo que no tiene escandallo se estima al PCT % del precio de SALA: en Uber/Glovo el precio es más alto
+  // y estimar sobre él inflaría el gasto (y el plato cuesta lo mismo se venda donde se venda).
+  const estDe = (x, b) => x.canal === 'local' ? b * PCT / 100
+    : (x.fi && x.fi.precio ? x.uds * x.fi.precio / 1.1 : b / ((RC && RC.recargo[x.canal]) || 1)) * PCT / 100;
   const ids = () => LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL];
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
 
@@ -65,7 +69,7 @@
   }
   function suma(L) {
     let base = 0, real = 0, baseReal = 0, est = 0;
-    L.forEach(x => { const b = x.imp / 1.1; base += b; if (x.fi && x.fi.coste != null) { real += x.uds * x.fi.coste; baseReal += b; } else est += b * PCT / 100; });
+    L.forEach(x => { const b = x.imp / 1.1; base += b; if (x.fi && x.fi.coste != null) { real += x.uds * x.fi.coste; baseReal += b; } else est += estDe(x, b); });
     return { base, real, baseReal, est, gasto: real + est, fc: pc(real + est, base), fcReal: pc(real, baseReal), cob: pc(baseReal, base) };
   }
 
@@ -75,6 +79,7 @@
     try {
       try { const aj = await api.ajustesDelivery(); if (aj && aj.coste_pct_sin_detalle != null) PCT = +aj.coste_pct_sin_detalle; } catch (e) {}
       await fichas();
+      RC = await window.OP.preciosCanal(ids(), 60).catch(() => null);
       const [d, h] = rango(periodo); const dur = h - d; const dA = new Date(d.getTime() - dur);
       const [act, ant] = await Promise.all([lineas(d, h), lineas(dA, d)]);
       pinta(act, ant, d, h);
@@ -97,7 +102,7 @@
       ${k('', 'Envases de delivery', envases ? eur0(envases) : '—', envases ? `${pedidosDel} pedidos × ${euros(ENVASE_PEDIDO)} (bolsa, envase, tarrina, servilleta)` : 'Sólo cuenta en Uber y Glovo')}</div>`;
     // ── Por familia: % del gasto frente a % de las ventas
     const F = {}; L.forEach(x => { const c = (x.fi && x.fi.cat) || 'Sin escandallo'; const o = F[c] = F[c] || { base: 0, gasto: 0, real: true }; const b = x.imp / 1.1; o.base += b;
-      if (x.fi && x.fi.coste != null) o.gasto += x.uds * x.fi.coste; else { o.gasto += b * PCT / 100; o.real = false; } });
+      if (x.fi && x.fi.coste != null) o.gasto += x.uds * x.fi.coste; else { o.gasto += estDe(x, b); o.real = false; } });
     const fam = Object.entries(F).sort((a, b) => b[1].gasto - a[1].gasto);
     html += `<div class="pn-fila"><div class="panel"><div class="panel-cab"><h2>¿A dónde va el gasto?</h2><span class="nota">Por familia · barra oscura: parte del gasto · clara: parte de las ventas</span></div>
       <div class="gp-fams">${fam.map(([c, o]) => { const g = pc(o.gasto, S.gasto), v = pc(o.base, S.base), fc = pc(o.gasto, o.base);
@@ -111,7 +116,7 @@
       ${porCanal.map(([c, s]) => `<button type="button" class="gp-canal ${canalSel === c ? 'activa' : ''}" data-gpcanal="${c}"><small>${c === 'local' ? 'Sala y web' : c === 'uber' ? 'Uber Eats' : 'Glovo'}</small><b>${p1(s.fc)} %</b><span>${eur0(s.gasto)} de ${eur0(s.base)}</span></button>`).join('')}
       ${canalSel ? '<button type="button" class="b b-mini" data-gpcanal="">Ver todos</button>' : ''}</div>
       ${porLocal.length > 1 ? `<div class="gp-locales">${porLocal.map(([id, s]) => `<div><span>${esc(nombreLocal(id))}</span><i class="sl-barra"><u style="width:${Math.min(100, s.fc * 2.5)}%;background:${s.fc > 33 ? 'var(--mal)' : s.fc > OBJ ? 'var(--oro)' : 'var(--nopal)'}"></u></i><b>${p1(s.fc)} %</b></div>`).join('')}</div>` : ''}
-      <p class="nota">En delivery el precio es más alto, así que el food cost baja; pero ahí se paga además la comisión y los envases. Pulsa un canal para ver sólo ese.</p></div></div>`;
+      <p class="nota">En delivery el precio es más alto, así que el food cost baja; pero ahí se paga además la comisión y los envases.${RC ? " " + esc(window.OP.textoRecargo(RC)) + "; lo que no tiene escandallo se estima sobre el precio de sala." : ""} Pulsa un canal para ver sólo ese.</p></div></div>`;
     // ── Productos que más gastan
     const P = {}; L.forEach(x => { const key = x.fi ? 'id:' + x.fi.nombre : norm(x.nombre); const o = P[key] = P[key] || { nombre: x.fi ? x.fi.nombre : x.nombre, fi: x.fi, uds: 0, imp: 0, gasto: 0 }; o.uds += x.uds; o.imp += x.imp;
       o.gasto += x.fi && x.fi.coste != null ? x.uds * x.fi.coste : x.imp / 1.1 * PCT / 100; });
