@@ -179,3 +179,22 @@
 .ct-estado{width:auto;padding:5px 8px;font-size:13px}.ct-acc{white-space:nowrap}.ct-acc .b{margin-left:4px}
 .tabla td small{display:block;color:var(--humo);font-size:12px}
 .bb-panel{margin-top:18px}.bb-aqui{display:block;margin-top:10px;font-size:12.5px;font-weight:700;color:var(--burdeos);text-decoration:none}.bb-aqui:hover{text-decoration:underline}
+
+/* ═══ Salud del negocio (Panel) ═══ */
+.sl.cargando{opacity:.55}
+.sl-cuerpo{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
+@media (max-width:860px){.sl-cuerpo{grid-template-columns:1fr}}
+.sl-nota{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding-top:6px}
+.sl-anillo{width:150px;height:150px}.sl-anillo b{font-size:46px}
+.sl-anillo.bien{--c:var(--nopal)}.sl-anillo.ojo{--c:var(--oro)}.sl-anillo.mal{--c:var(--mal)}
+.sl-frase{font-weight:800;font-size:16px;margin:6px 0 0}.sl-frase.bien{color:var(--nopal)}.sl-frase.ojo{color:#8A5E0B}.sl-frase.mal{color:var(--mal)}
+.sl-vars{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 14px}
+.sl-vars li{display:grid;grid-template-columns:24px 1fr auto;grid-template-rows:auto 6px;gap:3px 10px;align-items:center;padding:9px 10px;border:1px solid var(--borde);border-radius:12px}
+.sl-vars a{color:inherit;text-decoration:none;min-width:0}.sl-vars a:hover b{text-decoration:underline}
+.sl-vars a small{display:block;font-size:11.5px;color:var(--humo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-vars em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl-ico{grid-row:1 / 3;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;background:var(--humo)}
+.sl-vars li.bien .sl-ico{background:var(--nopal)}.sl-vars li.ojo .sl-ico{background:var(--oro)}.sl-vars li.mal .sl-ico{background:var(--mal)}
+.sl-barra{grid-column:2 / 4;height:6px;border-radius:99px;background:var(--fondo);overflow:hidden}.sl-barra u{display:block;height:100%;border-radius:99px;background:var(--humo)}
+.sl-vars li.bien u{background:var(--nopal)}.sl-vars li.ojo u{background:var(--oro)}.sl-vars li.mal u{background:var(--mal)}
+.sl-vars li.vacio{opacity:.7;border-style:dashed}
