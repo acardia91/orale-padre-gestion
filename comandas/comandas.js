@@ -425,6 +425,10 @@ const HORA_EN_NOTA = /\b(\d{1,2}[:.h]\d{2}|\d{1,2}\s*(h|hrs?|horas?)\b|en\s+\d+\
   }
 
   /* ── Agotados ── */
+  // QR de la carta (sólo locales con carta QR propia, hoy Tomares): por la ticketera o, sin térmica, en el navegador.
+  const pintaBotonQr = () => { const b = $('#p-qr'); if (b) b.hidden = !(OP.cartaQr && OP.cartaQr(LOCAL)); };
+  pintaBotonQr(); setInterval(pintaBotonQr, 5000);
+  $('#p-qr').onclick = () => { OP.imprimirQrPedir(LOCAL); };
   $('#p-agotados').onclick = () => { pintaAgotados(); $('#ag-buscar').value = ''; $('#dlg-agotados').showModal(); };
   function pintaAgotados() {
     const q = $('#ag-buscar').value.trim().toLowerCase();

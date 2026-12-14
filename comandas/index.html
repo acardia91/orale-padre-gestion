@@ -15,8 +15,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="comandas.css?v=202612102000">
-<link rel="stylesheet" href="/pedir/estilo.css?v=202612060039">
+<link rel="stylesheet" href="comandas.css?v=202612141022">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612141022">
 </head>
 <body>
 
@@ -49,6 +49,7 @@
         <button type="button" id="p-prep-mas" aria-label="Más minutos">+</button>
       </div>
       <button class="b b-ico" id="p-online" type="button" title="Pausar o activar los pedidos de la web"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span>Online ON</span></button>
+      <button class="b b-ico" id="p-qr" type="button" hidden title="Imprimir el QR de la carta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/></svg><span>QR carta</span></button>
       <button class="b b-ico" id="p-agotados" type="button" title="Marcar productos agotados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM5.6 5.6l12.8 12.8"/></svg><span>Agotados</span><em class="cnt" id="n-agotados" hidden></em></button>
       <label class="chk"><input type="checkbox" id="p-autoprint"> Imprimir al aceptar</label>
       <button class="b b-ico" id="p-instalar" type="button" hidden title="Instalar Comandas como app en este dispositivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Instalar</span></button>
@@ -117,11 +118,12 @@
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612060039"></script>
-<script src="/pedir/acceso.js?v=202612060039"></script>
-<script src="/pedir/ticket.js?v=202612102100"></script>
-<script src="/pedir/ayuda.js?v=202612060039"></script>
-<script src="comandas.js?v=202612102100"></script>
-<script src="/pedir/rapido.js?v=202612060039"></script>
+<script src="/pedir/api.js?v=202612141022"></script>
+<script src="/pedir/acceso.js?v=202612141022"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="/pedir/ticket.js?v=202612141022"></script>
+<script src="/pedir/ayuda.js?v=202612141022"></script>
+<script src="comandas.js?v=202612141022"></script>
+<script src="/pedir/rapido.js?v=202612141022"></script>
 </body>
 </html>
