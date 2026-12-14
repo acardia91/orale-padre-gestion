@@ -503,14 +503,23 @@
   }
 
   // QR para PEDIR en la ticketera: lleva a la carta publicada ahora (www.oralepadre.com/pedir) para pegarlo en barra, ventana o mesas.
+  // Locales con carta QR propia: el QR general lleva a esa carta (ver la carta y pedir para recoger en ventanilla si está activado).
+  const CARTA_QR = { tomares: 'https://www.oralepadre.com/tomares/carta/' };
   function qrPedir(local) {
-    const url = 'https://www.oralepadre.com/pedir/?local=' + encodeURIComponent(local || 'tomares');
+    local = local || 'tomares';
+    const carta = CARTA_QR[local];
+    const url = carta || 'https://www.oralepadre.com/pedir/?local=' + encodeURIComponent(local);
     let svg = '';
     if (window.qrcode) { try { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 0 }); } catch (e) {} }
-    return imprimir(`<div class="esp"></div><div class="c k">PIDE AQUÍ</div><div class="esp"></div>
+    return imprimir(carta
+      ? `<div class="esp"></div><div class="c k">NUESTRA CARTA</div><div class="esp"></div>
+      <div class="c">Escanea y mira la carta</div><div class="c">en tu móvil</div><div class="esp"></div>
+      <div class="c" data-qr="${esc(url)}" data-qrt="9">${svg}</div><div class="esp"></div>
+      <div class="c g">oralepadre.com/${esc(local)}/carta</div><div class="c peq">Órale Padre · ${esc(local)}</div><div class="esp"></div>`
+      : `<div class="esp"></div><div class="c k">PIDE AQUÍ</div><div class="esp"></div>
       <div class="c">Escanea, elige y pide</div><div class="c">desde tu móvil</div><div class="esp"></div>
       <div class="c" data-qr="${esc(url)}" data-qrt="9">${svg}</div><div class="esp"></div>
-      <div class="c g">oralepadre.com/pedir</div><div class="c peq">Órale Padre · ${esc(local || '')}</div><div class="esp"></div>`);
+      <div class="c g">oralepadre.com/pedir</div><div class="c peq">Órale Padre · ${esc(local)}</div><div class="esp"></div>`);
   }
 
   // QR de MESA: cada mesa tiene su código (mesas.qr_token); el cliente ve la carta y su cuenta, llama al camarero,
@@ -548,5 +557,5 @@
   // elegido otra cosa, se imprime una comanda con todo. Con pantalla de Comandas en cocina, elegir "No imprimir".
   const prefComanda = () => { const def = modo() === 'epson' || modo() === 'rawbt' ? 'separada' : 'no';   // por defecto: un ticket para cocina y otro para barra
     try { return localStorage.getItem('op-imprimir-comanda') || def; } catch (e) { return def; } };
-  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, restoComanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, imprimirQrMesas: qrMesas, tieneTermica, _escpos: escpos });
+  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, restoComanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, cartaQr: l => CARTA_QR[l] || null, imprimirQrMesas: qrMesas, tieneTermica, _escpos: escpos });
 })();
