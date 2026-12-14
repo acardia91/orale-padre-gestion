@@ -114,7 +114,9 @@
     const nivel = fc === 0 ? '' : fc <= 30 ? 'bien' : fc <= 33 ? 'ojo' : 'mal';   // mismas referencias que Análisis y Recomendaciones
 
     // ── KPIs ──
-    const k = (cls, t, v, s, extra = '') => `<div class="pk ${cls}"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}${extra}</div>`;
+    // Cada tarjeta lleva a su análisis (Ventas → Análisis, Gasto → Gasto en producto, Margen → Rentabilidad…)
+    const IR = { 'Ventas totales': ['#analisis', 'Ver el análisis de ventas'], 'Gasto en producto': ['#gasto', 'Ver a dónde va el gasto en producto'], 'Margen bruto': ['#rentabilidad', 'Ver la cuenta de resultados'], 'Tickets': ['#resumen', 'Ver ventas y facturas'], 'Delivery': ['#delivery', 'Ver Uber y Glovo'] };
+    const k = (cls, t, v, s, extra = '') => { const ir = IR[t]; return `<${ir ? `a href="${ir[0]}" title="${ir[1]}"` : 'div'} class="pk ${cls}${ir ? ' pk-ir' : ''}"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}${extra}${ir ? '<i class="pk-flecha" aria-hidden="true">→</i>' : ''}</${ir ? 'a' : 'div'}>`; };
     $('#pn-kpis').innerHTML =
       k('pk-hero', 'Ventas totales', eurK(total), `Local ${euros(ventas)} · Uber ${euros(dPlat.uber.ventas)} · Glovo ${euros(dPlat.glovo.ventas)}`,
         total ? `<div class="pk-barra"><i style="width:${pct(ventas, total)}%"></i><i class="u" style="width:${pct(dPlat.uber.ventas, total)}%"></i><i class="d" style="width:${pct(dPlat.glovo.ventas, total)}%"></i></div>` : '') +
