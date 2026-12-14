@@ -21,7 +21,8 @@
   // ── Segunda capa en el navegador (IndexedDB), para que al volver a entrar no se descargue todo otra vez:
   //    · periodos ya cerrados (todas las fechas antes de hoy): 6 h si acaban en los últimos 3 días (Uber, Glovo y Last App
   //      aún pueden completar ese día) y 3 días si son más antiguos;
-  //    · datos estables (carta, costes…): se enseñan al momento y se refrescan por detrás si tienen más de 10 minutos.
+  //    · datos estables (carta, costes…): se enseñan al momento si tienen menos de 30 min y se refrescan por detrás pasados 10;
+  //      los documentos del Admin (proveedores, menús, presupuestos…) no se guardan aquí.
   //    Separado por modo (demo / real); se borra entero al guardar cualquier cosa y al salir.
   const MODO = /[?&]demo\b/.test(location.search) ? 'demo' : 'real';
   let dbp = null;
@@ -32,7 +33,8 @@
   const leeP = k => idb('readonly', k), guardaP = (k, v) => idb('readwrite', k, v), vaciaP = () => idb('readwrite', null);
   const DIA = 86400000;
   const persiste = (m, args) => {
-    if (ESTABLES.has(m)) return 12 * 3600000;
+    if (m === 'docs') return 0;                       // fichas y notas que se editan desde varios sitios: siempre frescas
+    if (ESTABLES.has(m)) return 30 * 60000;          // carta, costes…: como mucho 30 min (y se refrescan por detrás pasados 10)
     const fechas = args.filter(a => typeof a === 'string' && /^\d{4}-\d{2}-\d{2}/.test(a)).map(a => a.slice(0, 10));
     if (!fechas.length || !fechas.every(f => f < hoy())) return 0;
     const ult = fechas.sort().pop(); return (new Date(hoy()) - new Date(ult)) / DIA <= 3 ? 6 * 3600000 : 3 * DIA;

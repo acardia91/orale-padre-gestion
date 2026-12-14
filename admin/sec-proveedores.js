@@ -105,7 +105,7 @@
       <div class="pv-grid">${P.map(p => `<article class="pv-card ${abierta === p.clave ? 'abierta' : ''}">
         <header><div><b>${esc(p.nombre)}</b><small>${esc(p.cat)} · ${esc(p.locales || '')}</small></div><span class="tag gris">${p.productos.length} productos</span></header>
         <div class="pv-datos">${p.comercial ? `<span>👤 ${esc(p.comercial)}</span>` : ''}${p.telefono ? `<a href="tel:${esc(p.telefono.replace(/\s/g, ''))}">📞 ${esc(p.telefono)}</a>` : ''}${p.email ? `<a href="mailto:${esc(p.email)}">✉️ ${esc(p.email)}</a>` : ''}
-          ${p.dias ? `<span>🗓 Pedido: ${esc(p.dias)}</span>` : ''}${p.minimo ? `<span>Mínimo ${esc(p.minimo)}</span>` : ''}${p.pago ? `<span>💳 ${esc(p.pago)}</span>` : ''}
+          ${p.dias ? `<span>🗓 ${esc(p.dias)}</span>` : ''}${p.minimo ? `<span>Mínimo ${esc(p.minimo)}</span>` : ''}${p.pago ? `<span>💳 ${esc(p.pago)}</span>` : ''}
           ${!p.telefono && !p.email ? '<span class="txt-ojo">Sin contacto guardado</span>' : ''}</div>
         <p class="nota">${esc(p.notas || '')}</p>
         <button class="b b-mini" type="button" data-pvabre="${esc(p.clave)}">${abierta === p.clave ? 'Cerrar' : 'Ver precios y editar'}</button>
