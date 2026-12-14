@@ -99,9 +99,10 @@
     const V = { local: sin(T.local), uber: sin(T.uber), glovo: sin(T.glovo) }; V.deliv = V.uber + V.glovo; V.total = V.local + V.deliv;
     const PCT = +AJ.coste_pct_sin_detalle || 30;
     // Fijos y ajustes de cada local
-    const F = {}; FIJOS.forEach(([k]) => F[k] = 0); let compras = 0, hayCompras = true, hayFijos = false, tarjetaPct = 0, envaseEur = null;
+    const F = {}; FIJOS.forEach(([k]) => F[k] = 0); let compras = 0, puntual = 0; const puntDet = []; let hayCompras = true, hayFijos = false, tarjetaPct = 0, envaseEur = null;
     ids().forEach(id => { const c = costesDe(id); const f = c.fijos || {};
       FIJOS.forEach(([k]) => { const v = +f[k] || 0; if (v) hayFijos = true; F[k] += v * 100 * parte; });
+      ((c.puntuales && c.puntuales[mes]) || []).forEach(g => { const v = Math.round((+g.importe || 0) * 100); puntual += v; puntDet.push({ ...g, local: id, v }); });
       const cm = c.compras && +c.compras[mes]; if (cm) compras += cm * 100; else hayCompras = false;
       tarjetaPct = Math.max(tarjetaPct, +(c.tarjeta_pct ?? 0.5)); if (c.envase_eur != null && c.envase_eur !== '') envaseEur = +c.envase_eur; });
     // Producto: compras del mes si están apuntadas en todos los locales; si no, coste de escandallo + estimación.
@@ -123,7 +124,7 @@
     const tarjeta = T.local * 0.7 * tarjetaPct / 100;
     const variables = producto + comU + comG + envases + tarjeta + promosDel;
     const fijos = Object.values(F).reduce((a, b) => a + b, 0);
-    const margenC = V.total - variables, resultado = margenC - fijos;
+    const margenC = V.total - variables, resultado = margenC - fijos - puntual;
     const mcPct = pc(margenC, V.total);
     const equilibrio = mcPct > 0 ? fijos / (mcPct / 100) : 0;
     const promU = (T.uConNeto ? 0 : sin(T.promosU) + T.anunciosU), promG = sin(T.promosG) + T.anunciosG;
@@ -133,7 +134,7 @@
       glovo: { v: V.glovo, prod: prodG * kProd, com: comG, env: envG, prom: promG, tarj: 0, n: T.n.glovo, r: rG } };
     Object.values(C).forEach(c => { c.var = c.prod + c.com + c.env + c.prom + c.tarj; c.mc = c.v - c.var; });
     const rDel = V.deliv ? V.deliv / (V.uber / rU + V.glovo / rG) : 1;
-    ULT = { V, T, F, producto, prodEst, compras: hayCompras && compras, comU, comG, promosDel, envases, tarjeta, variables, fijos, margenC, resultado, equilibrio, dias, diasMes, parte, hayFijos, PCT, C, PCn, rDel, fcSala };
+    ULT = { V, T, F, puntual, puntDet, producto, prodEst, compras: hayCompras && compras, comU, comG, promosDel, envases, tarjeta, variables, fijos, margenC, resultado, equilibrio, dias, diasMes, parte, hayFijos, PCT, C, PCn, rDel, fcSala };
     pintaCuenta();
   }
 
@@ -191,7 +192,7 @@
 
     // De cada 100 €
     const seg = [['Producto', U.producto, '#B5543F'], ['Personal', F.personal, '#2F6A9E'], ['Comisiones delivery', U.comU + U.comG, '#1E8E5A'], ['Alquiler', F.alquiler, '#7A5C8E'],
-      ['Promos y envases', U.promosDel + U.envases + U.tarjeta, '#D99A1C'], ['Otros fijos', U.fijos - F.personal - F.alquiler, '#8A7A7D']];
+      ['Promos y envases', U.promosDel + U.envases + U.tarjeta, '#D99A1C'], ['Otros fijos y puntuales', U.fijos + (U.puntual || 0) - F.personal - F.alquiler, '#8A7A7D']];
     const resto = tot - seg.reduce((s, x) => s + x[1], 0);
     html += `<div class="panel"><div class="panel-cab"><h2>De cada 100 € que vendes (sin IVA)</h2><span class="nota">${esc(may(mesLargo(mes)))}</span></div>
       <div class="rt-cien">${seg.filter(x => x[1] > 0).map(([n, v, c]) => `<i style="flex:${v};background:${c}" title="${esc(n)}: ${p1(pc(v, tot))} €"><span>${pc(v, tot) >= 6 ? p1(pc(v, tot)) : ''}</span></i>`).join('')}
@@ -227,7 +228,10 @@
       ${U.hayFijos ? fila('Personal', F.personal, 'personal', '') + fila('Alquiler', F.alquiler, 'alquiler', '') + fila('Luz, agua y gas', F.suministros, 'suministros', '') +
         fila('Gestoría, seguros y software', fAdmin, 'admin', '') + fila('Marketing', F.marketing, 'marketing', '') + fila('Mantenimiento', F.mantenimiento, 'mantenimiento', '') +
         fila('Limpieza y consumibles', F.limpieza, 'limpieza', '') + fila('Préstamos y leasing', F.financiero, 'financiero', '') + fila('Otros', F.otros, null, '') +
-        `<tr class="rt-total"><td><b>Total fijos</b></td><td class="num"><b>${eur0(U.fijos)}</b></td><td class="num">${p1(pc(U.fijos, tot))} %</td><td></td><td></td></tr>`
+        `<tr class="rt-total"><td><b>Total fijos</b></td><td class="num"><b>${eur0(U.fijos)}</b></td><td class="num">${p1(pc(U.fijos, tot))} %</td><td></td><td></td></tr>` +
+        (U.puntual ? `<tr class="rt-tit"><td colspan="5">Gastos puntuales de este mes (no se repiten cada mes)</td></tr>` +
+          (() => { const g = {}; U.puntDet.forEach(d => { const k = d.concepto; g[k] = g[k] || { v: 0, nota: d.nota }; g[k].v += d.v; }); return Object.entries(g).sort((a, b) => b[1].v - a[1].v).map(([k, d]) => fila(k, d.v, null, d.nota ? esc(d.nota) : '', true)).join(''); })() +
+          `<tr class="rt-total"><td><b>Total puntuales</b></td><td class="num"><b>${eur0(U.puntual)}</b></td><td class="num">${p1(pc(U.puntual, tot))} %</td><td></td><td></td></tr>` : '')
         : '<tr><td colspan="5" class="nota">Sin apuntar todavía. <a href="#" data-rttab="costes">Ponlos aquí</a>.</td></tr>'}
       ${U.hayFijos ? `<tr class="rt-tit"><td colspan="5">Resultado</td></tr>${fila('Prime cost (producto + personal)', U.producto + F.personal, 'prime', 'El indicador que más miran los grupos de restauración')}
         ${fila('Resultado antes de impuestos (EBITDA)', U.resultado, 'resultado', 'Sin amortizaciones ni impuesto de sociedades')}
@@ -263,7 +267,7 @@
     const C = U.C, tot = U.V.total; const cols = VCANAL === 'separados' ? ['local', 'uber', 'glovo'] : ['local', 'deliv'];
     const g = k => k === 'deliv' ? ['uber', 'glovo'].reduce((o, c) => { Object.keys(C[c]).forEach(x => { if (typeof C[c][x] === 'number' && x !== 'r') o[x] = (o[x] || 0) + C[c][x]; }); return o; }, {}) : C[k];
     const NOM = { local: 'Sala, web y Last App', uber: 'Uber Eats', glovo: 'Glovo', deliv: 'Delivery (Uber + Glovo)' };
-    const fijoDe = c => FIJOS_CANAL && U.hayFijos && tot ? U.fijos * c.v / tot : 0;
+    const fijoDe = c => FIJOS_CANAL && U.hayFijos && tot ? (U.fijos + (U.puntual || 0)) * c.v / tot : 0;
     const celda = (c, x, signo = '−') => `<td class="num">${c[x] ? (signo + ' ' + eur0(c[x])) : '—'}${c.v && c[x] ? `<small>${p1(pc(c[x], c.v))} %</small>` : ''}</td>`;
     const filaC = (t, x, nota) => `<tr><td>${t}${nota ? `<small>${nota}</small>` : ''}</td>${cols.map(k => celda(g(k), x)).join('')}${celda({ v: tot, [x]: cols.reduce((s, k) => s + (g(k)[x] || 0), 0) }, x)}</tr>`;
     const rec = U.PCn ? window.OP.textoRecargo(U.PCn) : '';
@@ -281,7 +285,7 @@
         ${filaC('Promos y anuncios', 'prom')}
         ${filaC('Comisión de tarjeta', 'tarj')}
         <tr class="rt-total"><td><b>Margen de contribución</b><small>Lo que deja cada canal para pagar los fijos</small></td>${cols.map(k => { const c = g(k); return `<td class="num"><b class="${c.mc >= 0 ? 'txt-bien' : 'txt-mal'}">${eur0(c.mc || 0)}</b><small>${p1(pc(c.mc, c.v))} %${c.n ? ' · ' + euros(Math.round(c.mc / c.n)) + ' por ' + (k === 'local' ? 'ticket' : 'pedido') : ''}</small></td>`; }).join('')}<td class="num"><b>${eur0(U.margenC)}</b><small>${p1(pc(U.margenC, tot))} %</small></td></tr>
-        ${FIJOS_CANAL && U.hayFijos ? `<tr><td>Fijos repartidos<small>En proporción a lo que vende cada canal</small></td>${cols.map(k => { const c = g(k); return `<td class="num">− ${eur0(fijoDe(c))}</td>`; }).join('')}<td class="num">− ${eur0(U.fijos)}</td></tr>
+        ${FIJOS_CANAL && U.hayFijos ? `<tr><td>Fijos repartidos<small>En proporción a lo que vende cada canal</small></td>${cols.map(k => { const c = g(k); return `<td class="num">− ${eur0(fijoDe(c))}</td>`; }).join('')}<td class="num">− ${eur0(U.fijos + (U.puntual || 0))}</td></tr>
         <tr class="rt-total"><td><b>Resultado del canal</b></td>${cols.map(k => { const c = g(k); const r = c.mc - fijoDe(c); return `<td class="num"><b class="${r >= 0 ? 'txt-bien' : 'txt-mal'}">${eur0(r)}</b><small>${p1(pc(r, c.v))} %</small></td>`; }).join('')}<td class="num"><b>${eur0(U.resultado)}</b><small>${p1(pc(U.resultado, tot))} %</small></td></tr>` : ''}
       </tbody></table></div>
       <p class="nota">${rec ? `Precio en delivery: ${esc(rec)} (lo cobrado por producto en los últimos 60 días frente a la carta del local). ` : ''}Por eso el food cost de delivery sale más bajo (${p1(pc(g('uber').prod + g('glovo').prod, U.V.deliv))} % frente a ${p1(pc(C.local.prod, C.local.v))} % en sala): el plato cuesta lo mismo, pero se vende más caro. A cambio paga comisión, envases y promos.</p></div>`;
@@ -298,7 +302,7 @@
     const prodPct = pc(U.producto, U.V.total) - SIM.fc;
     const prod2 = U.V.total * vol * prodPct / 100;   // la subida de precio no sube el coste
     const var2 = prod2 + (U.V.deliv - mover) * vol * comPct + U.tarjeta * vol * pr;
-    const res2 = V2 - var2 - U.fijos;
+    const res2 = V2 - var2 - U.fijos - (U.puntual || 0);
     const d = res2 - U.resultado;
     $('#rt-sim-res').innerHTML = `<div><small>Ventas</small><b>${eur0(V2)}</b></div><div><small>Margen de contribución</small><b>${eur0(V2 - var2)}</b><span>${p1(pc(V2 - var2, V2))} %</span></div>
       <div><small>Resultado</small><b class="${res2 >= 0 ? 'txt-bien' : 'txt-mal'}">${U.hayFijos ? eur0(res2) : '—'}</b><span>${U.hayFijos ? p1(pc(res2, V2)) + ' %' : 'faltan fijos'}</span></div>
@@ -346,7 +350,7 @@
   }
   document.addEventListener('submit', async e => {
     const fm = e.target.closest && e.target.closest('.rt-form'); if (!fm) return; e.preventDefault();
-    const id = fm.dataset.rtlocal; const fd = new FormData(fm); const datos = { fijos: {}, compras: { ...((costesDe(id) || {}).compras || {}) } };
+    const id = fm.dataset.rtlocal; const fd = new FormData(fm); const datos = { ...(costesDe(id) || {}), fijos: {}, compras: { ...((costesDe(id) || {}).compras || {}) } };
     for (const [k, v] of fd.entries()) { if (k.startsWith('compras_')) { const m = k.slice(8); if (v === '') delete datos.compras[m]; else datos.compras[m] = +v; } else if (FIJOS.some(([f]) => f === k)) { if (v !== '') datos.fijos[k] = +v; } else datos[k] = v === '' ? null : +v; }
     const btn = fm.querySelector('button[type=submit]'); btn.disabled = true;
     try { const prev = DOCS[id] && DOCS[id].costes; const r = await api.guardarDoc({ id: prev && prev.id, local: id, tipo: 'costes', titulo: 'Costes fijos', datos });
