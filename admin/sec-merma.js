@@ -33,8 +33,12 @@
   const mesAnterior = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('sv-SE').slice(0, 7); };
   const rango = m => { const [y, n] = m.split('-').map(Number); return [new Date(y, n - 1, 1), new Date(y, n, 1)]; };
   const f = d => d.toLocaleDateString('sv-SE');
+  // «Todos los locales»: se suman compras y ventas de los 4 (útil mientras un proveedor sirve a varios locales con una sola factura).
+  const TODOS = () => LOCAL === '*';
+  const ids = () => TODOS() ? LOCALES.map(l => l.id) : [LOCAL];
+  const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
   const doc = clase => DOCS.find(d => d.datos && d.datos.clase === clase && d.datos.mes === mes);
-  const docVentas = canal => DOCS.find(d => d.datos && d.datos.clase === 'merma-ventas' && d.datos.mes === mes && d.datos.canal === canal);
+  const docVentas = (canal, id = LOCAL) => DOCS.find(d => d.datos && d.datos.clase === 'merma-ventas' && d.datos.mes === mes && d.datos.canal === canal && (!TODOS() || d.local === id));
 
   async function cargar() {
     $('#mm-error').hidden = true;
@@ -42,9 +46,10 @@
     document.querySelectorAll('[data-mmtab]').forEach(b => b.classList.toggle('activa', b.dataset.mmtab === tab));
     $('#mm-cuerpo').classList.add('cargando');
     try {
-      DOCS = (await api.docs(LOCAL, 'nota').catch(() => [])).filter(d => d.datos && /^merma-/.test(d.datos.clase || ''));
+      DOCS = (await Promise.all(ids().map(id => api.docs(id, 'nota').then(ds => ds.map(d => ({ ...d, local: d.local || id }))).catch(() => [])))).flat()
+        .filter(d => d.datos && /^merma-/.test(d.datos.clase || ''));
       if (RECETAS === null) RECETAS = await api.escandallosDetalle().catch(() => []);
-      if (CATS === null) { CATS = new Map(); const c = await api.carta(LOCAL).catch(() => ({}));
+      if (CATS === null) { CATS = new Map(); const c = await api.carta(ids()[0]).catch(() => ({}));
         (c.categorias || []).forEach(k => (k.productos || []).forEach(id => { const p = (c.productos || []).find(x => x.id === id); if (p && !CATS.has(norm(p.nombre))) CATS.set(norm(p.nombre), k.nombre); })); }
       const V = await ventas();
       if (tab === 'cruce') pintaCruce(V); else if (tab === 'compras') pintaCompras(V); else if (tab === 'ventas') pintaVentas(V); else pintaComo();
@@ -59,20 +64,28 @@
     const P = {}; const pon = (canal, nombre, uds, cat) => { if (!(uds > 0) || !nombre || /^(a nombre|varios|descuento|propina|parte \d)/i.test(nombre)) return;
       const k = norm(nombre); const o = P[k] = P[k] || { nombre, local: 0, uber: 0, glovo: 0, cat: '' }; o[canal] += uds; if (cat && !o.cat) o.cat = cat; };
     // Sala y web: Last App (por periodos) o el TPV propio.
-    const pr = await api.productosImportados(LOCAL, d.toISOString(), fin.toISOString()).catch(() => []);
-    pr.forEach(r => { const a = new Date(r.desde + 'T00:00'), b = new Date(r.hasta + 'T00:00'); const tot = Math.max(1, (b - a) / 864e5);
-      const fr = Math.max(0, (Math.min(b, fin) - Math.max(a, d)) / 864e5) / tot; if (fr > 0) pon('local', r.producto, r.unidades * fr, r.categoria); });
-    if (!pr.length) (await api.ticketsEntre(LOCAL, d.toISOString(), fin.toISOString()).catch(() => [])).filter(t => !t.anulado)
-      .forEach(t => (t.lineas || []).forEach(l => pon('local', l.nombre, +l.cantidad)));
-    // Delivery: lo pegado a mano para ese mes manda; si no, el detalle diario que haya.
-    const cob = { local: pr.length ? 'Last App' : 'TPV', uber: null, glovo: null };
-    const dr = (await api.deliveryEntre(f(d), f(new Date(fin - 864e5))).catch(() => [])).filter(r => r.local === LOCAL);
+    const fuentes = new Set();
+    for (const id of ids()) {
+      const pr = await api.productosImportados(id, d.toISOString(), fin.toISOString()).catch(() => []);
+      pr.forEach(r => { const a = new Date(r.desde + 'T00:00'), b = new Date(r.hasta + 'T00:00'); const tot = Math.max(1, (b - a) / 864e5);
+        const fr = Math.max(0, (Math.min(b, fin) - Math.max(a, d)) / 864e5) / tot; if (fr > 0) pon('local', r.producto, r.unidades * fr, r.categoria); });
+      if (!pr.length) (await api.ticketsEntre(id, d.toISOString(), fin.toISOString()).catch(() => [])).filter(t => !t.anulado)
+        .forEach(t => (t.lineas || []).forEach(l => pon('local', l.nombre, +l.cantidad)));
+      fuentes.add(pr.length ? 'Last App' : 'TPV');
+    }
+    // Delivery: lo pegado a mano para ese mes manda; si no, el detalle diario que haya (local a local).
+    const cob = { local: [...fuentes].join(' + '), uber: null, glovo: null };
+    const dr = (await api.deliveryEntre(f(d), f(new Date(fin - 864e5))).catch(() => [])).filter(r => ids().includes(r.local));
     ['uber', 'glovo'].forEach(c => {
-      const man = docVentas(c);
-      if (man) { (man.datos.lineas || []).forEach(l => pon(c, l.producto, +l.uds)); cob[c] = { tipo: 'mano', txt: 'informe pegado a mano' }; return; }
-      const filas = dr.filter(r => r.plataforma === c); const con = filas.filter(r => r.detalle && (r.detalle.productos || []).length);
-      con.forEach(r => r.detalle.productos.forEach(x => pon(c, x.nombre || x.producto, +(x.uds || x.unidades || 0))));
-      cob[c] = { tipo: con.length >= dias - 1 && dias ? 'ok' : con.length ? 'parcial' : 'nada', dias: con.length, de: dias, pedidos: filas.reduce((s, r) => s + (+r.pedidos || 0), 0) };
+      const parte = ids().map(id => {
+        const man = docVentas(c, id);
+        if (man) { (man.datos.lineas || []).forEach(l => pon(c, l.producto, +l.uds)); return { tipo: 'mano' }; }
+        const filas = dr.filter(r => r.plataforma === c && r.local === id); const con = filas.filter(r => r.detalle && (r.detalle.productos || []).length);
+        con.forEach(r => r.detalle.productos.forEach(x => pon(c, x.nombre || x.producto, +(x.uds || x.unidades || 0))));
+        return { tipo: con.length >= dias - 1 && dias ? 'ok' : con.length ? 'parcial' : 'nada', dias: con.length, de: dias, pedidos: filas.reduce((s, r) => s + (+r.pedidos || 0), 0) }; });
+      const peor = ['nada', 'parcial', 'ok', 'mano'].find(t => parte.some(x => x.tipo === t));
+      cob[c] = { tipo: peor === 'ok' && parte.some(x => x.tipo === 'mano') ? 'mano' : peor, dias: Math.min(...parte.map(x => x.tipo === 'mano' ? dias : x.dias)), de: dias,
+        pedidos: parte.reduce((s, x) => s + (x.pedidos || 0), 0) };
     });
     return { P, cob, dias, diasMes };
   }
@@ -94,7 +107,7 @@
   }
 
   let SINREC = [];
-  function lineasCompra() { const d = doc('merma-compras'); return (d && d.datos.lineas) || []; }
+  function lineasCompra() { return DOCS.filter(d => d.datos.clase === 'merma-compras' && d.datos.mes === mes).flatMap(d => d.datos.lineas || []); }
   function cruce(V) {
     const A = teorico(V); const C = lineasCompra(); const fila = {}; SINREC = A.__sin || []; delete A.__sin;
     Object.values(A).forEach(a => fila[a.key] = { ...a, compra: null });
@@ -156,7 +169,17 @@
   document.addEventListener('input', e => { if (e.target.id !== 'mm-busca') return; busca = e.target.value; aplicaBusca(); });
 
   /* ── Compras del mes ── */
+  function soloLectura(que) {
+    const ds = DOCS.filter(d => d.datos.mes === mes && (que === 'compras' ? d.datos.clase === 'merma-compras' : d.datos.clase === 'merma-ventas'));
+    $('#mm-cuerpo').innerHTML = `<div class="aviso aviso-suave">Estás viendo <b>todos los locales juntos</b>. Para apuntar o cambiar ${que === 'compras' ? 'compras' : 'ventas pegadas'}, elige un local arriba.</div>` +
+      (ds.length ? ds.sort((a, b) => a.local.localeCompare(b.local)).map(d => `<div class="panel"><div class="panel-cab"><h2>${esc(nombreLocal(d.local))}${d.datos.canal ? ' · ' + CANALES[d.datos.canal] : ''}</h2><span class="nota">${(d.datos.lineas || []).length} líneas</span></div>
+        <div class="tabla-wrap"><table class="tabla mm-tabla"><tbody>${(d.datos.lineas || []).map(l => que === 'compras'
+          ? `<tr><td>${esc(l.articulo)}${l.equivale ? `<small>se vende como ${esc(l.equivale)}</small>` : ''}</td><td class="num">${esc(l.cantidad)} ${esc(l.unidad || 'ud')}</td><td class="num">${l.eur ? esc(l.eur) + ' €' : ''}</td></tr>`
+          : `<tr><td>${esc(l.producto)}</td><td class="num">${num(l.uds, 0)}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
+        : `<p class="nota">No hay ${que === 'compras' ? 'compras apuntadas' : 'ventas pegadas a mano'} en ningún local para ${esc(mesLargo(mes))}.</p>`);
+  }
   function pintaCompras(V) {
+    if (TODOS()) return soloLectura('compras');
     const A = teorico(V); delete A.__sin; const sug = [...new Set(Object.values(A).map(a => a.nombre))].sort((a, b) => a.localeCompare(b));
     const L = lineasCompra(); const filas = L.length ? L : [{}, {}, {}];
     const fila = (c, i) => `<tr data-mmi="${i}">
@@ -190,6 +213,7 @@
 
   /* ── Ventas de delivery pegadas a mano (informe de Uber o Glovo) ── */
   function pintaVentas(V) {
+    if (TODOS()) return soloLectura('ventas');
     $('#mm-cuerpo').innerHTML = ['uber', 'glovo'].map(c => { const d = docVentas(c); const x = V.cob[c] || {};
       const txt = d ? (d.datos.lineas || []).map(l => `${l.uds}\t${l.producto}`).join('\n') : '';
       return `<form class="panel" data-mmventas="${c}"><div class="panel-cab"><h2>${CANALES[c]} · ${esc(mesLargo(mes))}</h2><span class="nota">${d ? 'Pegado a mano: manda sobre el detalle diario' : x.tipo === 'ok' ? 'El detalle diario está completo: no hace falta' : x.tipo === 'parcial' ? `Detalle diario de ${x.dias} de ${x.de} días` : 'Sin detalle de productos'}</span></div>
@@ -230,7 +254,7 @@
       try { await api.borrarDoc(b.dataset.mmborra); await cargar(); } catch (ex) { alert(mensajeError(ex)); } }
   });
   document.addEventListener('submit', async e => {
-    const fm = e.target; if (!fm.closest || !fm.closest('[data-sec="merma"]')) return; e.preventDefault();
+    const fm = e.target; if (!fm.closest || !fm.closest('[data-sec="merma"]')) return; e.preventDefault(); if (TODOS()) return;
     const btn = fm.querySelector('[type=submit]'); btn.disabled = true;
     try {
       if (fm.id === 'mm-form-compras') { const prev = doc('merma-compras');
@@ -244,5 +268,5 @@
   document.addEventListener('change', e => { if (e.target.id === 'mm-mes' && e.target.value) { mes = e.target.value; cargar(); } });
 
   window.ADMIN = window.ADMIN || {};
-  window.ADMIN.merma = { async init(l, locales) { LOCAL = l; LOCALES = locales || []; await cargar(); }, mostrar: () => cargar() };
+  window.ADMIN.merma = { todos: true, async init(l, locales) { LOCAL = l; LOCALES = locales || []; await cargar(); }, mostrar: () => cargar() };
 })();
