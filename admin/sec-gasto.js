@@ -16,6 +16,17 @@
   const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)/g, '').split('·')[0].replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(burro|burrito) /, '');
   const ENVASE_PEDIDO = 33;   // céntimos por pedido de delivery: bolsa kraft 0,135 + envase 0,145 + tarrina 0,035 + servilleta 0,011 (hoja de costes 14/12)
   const OBJ = 30;            // food cost objetivo (%)
+  // Mejores precios encontrados (hoja de costes 14/12): patrón del nombre, locales a los que aplica ('' = Keico, todos menos Sevilla Este), precio actual, alternativa, dónde.
+  const ALT = [
+    [/^coca cola( zero)?$/, 'keico', 64.9, 58.5, 'CCEP directo (lo que paga Sevilla Este)'],
+    [/^fanta/, 'keico', 57.9, 45.3, 'CCEP directo (lo que paga Sevilla Este)'],
+    [/^aquarius/, 'keico', 76.8, 65.9, 'CCEP directo (lo que paga Sevilla Este)'],
+    [/^nestea/, 'keico', 68.0, 45.0, 'Makro, Fuze Tea limón (confirmar que sirve como Nestea)'],
+    [/^nestea|fuze/, 'sevilla-este', 58.0, 45.0, 'Makro, Fuze Tea limón'],
+    [/^coca cola( zero)?$/, 'sevilla-este', 58.5, 49.0, 'Makro, Pepsi Max (cambio de marca)'],
+    [/desperados/, '*', 153.8, 124.0, 'Amazon caja 24 (Hispalense cobra más que la venta al público: pedir revisión)'],
+    [/sin gluten/, 'sevilla-este', 139.0, 92.3, 'Morillo (lo que paga Tomares)'],
+  ];
 
   let LOCAL, LOCALES = [], periodo = '28', FICHAS = {}, PCT = 30, canalSel = '';
   const ids = () => LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL];
@@ -133,8 +144,20 @@
     if (up && pc(ub, up) < 60) R.push(['idea', 'Vender más bebida baja el food cost', `Sólo ${Math.round(pc(ub, up))} bebidas por cada 100 platos. La bebida deja un 75–85 % de margen: 10 bebidas más por cada 100 platos bajan el food cost medio casi un punto. «¿Y de beber?» siempre y combo con bebida.`]);
     if (S.fc <= OBJ + 1 && !caros.length) R.push(['bien', 'Food cost en buen nivel', S.fc < 26 ? `${p1(S.fc)} % está por debajo de la referencia (28–32 %): muy bien, pero confirma que los escandallos incluyen salsas, guarniciones y envase, porque un food cost tan bajo a veces es un coste incompleto.` : `Con ${p1(S.fc)} % estás en la franja sana (28–32 %). Mantén el control de raciones y revisa precios de proveedor cada trimestre.`]);
     R.push(['idea', 'Hábitos que bajan el gasto sin subir precios', 'Pesar la proteína en cada burrito (2–3 puntos de food cost suelen irse en raciones generosas), apuntar la merma y la comida del personal, pedir 2–3 presupuestos al año para bebida y envases, y revisar el escandallo cuando sube un proveedor (Coca-Cola en Keico +8,4 % y Aquarius +7,9 % en noviembre).']);
+    // ── Dónde comprar más barato (proveedores alternativos de la hoja de costes)
+    const al = []; ALT.forEach(([re, loc, act, mej, donde]) => { let uds = 0, nombre = '';
+      L.forEach(x => { const n = norm(x.fi ? x.fi.nombre : x.nombre).replace(/^(lata|tercio|botellin) /, ''); const vale = loc === '*' || (loc === 'keico' ? x.local !== 'sevilla-este' : x.local === loc);
+        if (vale && re.test(n)) { uds += x.uds; nombre = nombre || (x.fi ? x.fi.nombre : x.nombre); } });
+      if (uds) al.push({ nombre, loc, act, mej, donde, uds, ahorro: (act - mej) * uds }); });
+    al.sort((a, b) => b.ahorro - a.ahorro);
+    if (al.length) { const tot = al.reduce((s, a) => s + a.ahorro, 0);
+      R.push(['idea', 'Comprar más barato lo mismo', `Con los precios que hemos encontrado se ahorrarían unos <b>${eur0(tot)}</b> en estos ${dias} días (${eur0(tot / dias * 30)} al mes). El mayor: ${esc(al[0].nombre)} en ${esc(al[0].donde)}.`]);
+    }
     html += `<div class="panel"><h2>Recomendaciones</h2><div class="rt-recos">${R.map(([n, t, x]) => `<div class="rt-reco ${n}"><b>${t}</b><p>${x}</p></div>`).join('')}</div>
       <p class="nota">Más: <a href="#rentabilidad">Rentabilidad → Subidas de precio</a> (cómo han ido las de este año) y <a href="#marketing">Marketing → Productos</a> (qué promocionar según margen).</p></div>`;
+    html += al.length ? `<div class="panel"><div class="panel-cab"><h2>Dónde comprar más barato</h2><span class="nota">Precios sin IVA por unidad · hoja de costes 14/12</span></div><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Producto</th><th>Locales</th><th class="num">Hoy</th><th class="num">Mejor precio</th><th>Dónde</th><th class="num">Vendidas</th><th class="num">Ahorro en ${dias} días</th></tr></thead><tbody>
+      ${al.map(a => `<tr><td><b>${esc(a.nombre)}</b></td><td>${a.loc === 'keico' ? 'Los que compran a Keico' : a.loc === '*' ? 'Todos' : esc(nombreLocal(a.loc))}</td><td class="num">${euros(Math.round(a.act))}</td><td class="num txt-bien">${euros(Math.round(a.mej))}</td><td>${esc(a.donde)}</td><td class="num">${Math.round(a.uds)}</td><td class="num"><b>${eur0(a.ahorro)}</b></td></tr>`).join('')}</tbody></table></div>
+      <p class="nota">Ya están en buen precio: agua Vidaqua (Keico), Cruzcampo lata (Keico), tercio Cruzcampo Especial (Hispalense) y los envases (Nerón y Murex).</p></div>` : '';
     if (dif.length) html += `<div class="panel"><h2>Mismo producto, distinto coste</h2><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Producto</th>${ids().map(id => `<th class="num">${esc(nombreLocal(id))}</th>`).join('')}<th class="num">Ahorro posible</th></tr></thead><tbody>
       ${dif.slice(0, 12).map(g => `<tr><td><b>${esc(g.nombre)}</b></td>${ids().map(id => { const o = g.locs[id]; return `<td class="num">${o ? `<span class="${o.coste === g.min ? 'txt-bien' : ''}">${euros(o.coste)}</span>` : '—'}</td>`; }).join('')}<td class="num"><b>${eur0(g.ahorro)}</b></td></tr>`).join('')}</tbody></table></div></div>`;
     $('#gp-cuerpo').innerHTML = html;
