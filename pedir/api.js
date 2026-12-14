@@ -160,7 +160,7 @@
               cuentas: 'op-demo-cuentas', tickets: 'op-demo-tickets', mesas: 'op-demo-mesas', cartas: 'op-demo-cartas',
               promos: 'op-demo-promos' };
   const LOCAL_DEMO = {
-    id: 'tomares', nombre: 'Órale Padre Tomares', telefono: null, direccion: 'Tomares (Sevilla)',
+    id: 'tomares', nombre: 'Órale Padre Tomares', telefono: '854 69 86 76', direccion: 'Tomares (Sevilla)',
     acepta_pedidos: true, minutos_prep: 20, serie: 'TOM', pago_local: true, pago_online: true, acepta_reservas: true,
     razon_social: 'La Baba Hasta El Suelo S.L.', cif: 'B56488323', direccion_fiscal: 'Calle Japón 10, 41020 Sevilla',
     // En demo abrimos todo el día para poder probar a cualquier hora.
