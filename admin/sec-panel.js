@@ -246,5 +246,5 @@
     if (h.startsWith('?')) { e.preventDefault(); const loc = new URLSearchParams(h.split('#')[0]).get('local'); try { localStorage.setItem('op-admin-local', loc); } catch (ex) {} const q = new URLSearchParams(location.search); q.set('local', loc); location.href = location.pathname + '?' + q + '#' + h.split('#')[1]; }
   });
 
-  window.ADMIN.panel = { todos: true, async init(l, locales) { LOCAL = l; LOCALES = locales || []; if (!iniciado) { iniciado = true; rango = l === 'tomares' && new Date().getHours() >= 13 ? 'hoy' : 'ayer'; } avisos(); await cargar(); }, mostrar() { avisos(); return cargar(); } };
+  window.ADMIN.panel = { todos: true, async init(l, locales) { LOCAL = l; LOCALES = locales || []; if (!iniciado) { iniciado = true; rango = l === 'tomares' && new Date().getHours() >= 13 ? 'hoy' : 'ayer'; } avisos(); const ev = window.OP.evolucion && window.OP.evolucion.cargar(LOCAL, LOCALES); await cargar(); await ev; }, mostrar() { avisos(); if (window.OP.evolucion) window.OP.evolucion.cargar(LOCAL, LOCALES); return cargar(); } };
 })();

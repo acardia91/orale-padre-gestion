@@ -1,0 +1,35 @@
+/* ÓRALE PADRE · admin · Biblioteca de hostelería (dentro de Recomendaciones)
+   Lecturas cortas del sector elegidas para un fast-casual mexicano con 4 locales, sala + Uber + Glovo:
+   cada ficha dice la referencia, por qué nos importa y dónde mirarlo en esta plataforma. */
+(function () {
+  'use strict';
+  const T = [
+    ['numeros', 'Prime cost: la cifra que manda', 'Comida + personal juntos. En comida rápida de calidad lo sano es ≤ 60 % de las ventas sin IVA (food cost 28–32 % + personal 25–30 %). Si pasa del 65 %, no hay alquiler que aguante.', 'Mírala cada mes en Rentabilidad → Cuenta de resultados, que la calcula con vuestras ventas y costes.', '#rentabilidad'],
+    ['numeros', 'Alquiler: el 6–10 % de las ventas', 'Es el coste fijo más difícil de mover. Por encima del 10–12 % el local tiene que vender más (delivery, catering, horario) porque bajar el alquiler casi nunca es posible.', 'Pon el alquiler de cada local en Rentabilidad → Costes y verás su % real.', '#rentabilidad'],
+    ['numeros', 'Punto de equilibrio diario', 'Costes fijos del mes ÷ (1 − % de costes variables) ÷ días abiertos = lo que hay que vender cada día para no perder. Saberlo cambia cómo se mira un lunes flojo.', 'Rentabilidad lo calcula y Panel → Evolución enseña si cada día llega o no.', '#rentabilidad'],
+    ['numeros', 'Cuánto debe quedar', 'Restaurantes independientes en España: beneficio antes de impuestos del 5–12 %; los bien gestionados, 12–15 %. Fast-casual con delivery suele quedarse en el rango bajo por las comisiones.', 'El simulador «¿Y si…?» de Rentabilidad enseña qué palanca acerca más al 12 %.', '#rentabilidad'],
+    ['delivery', 'Comisiones: 25–35 % de cada pedido', 'Uber y Glovo cobran entre el 25 y el 35 % más promos y anuncios. La práctica habitual del sector es tener precios de delivery un 15–20 % por encima de sala para compensar.', 'Delivery muestra lo que os queda neto por plataforma; Marketing → Promociones, lo que se va en promos.', '#delivery'],
+    ['delivery', 'Lo que mueve el algoritmo', 'Valoración (≥ 4,5), tiempo de preparación, pocas cancelaciones y fotos. Las plataformas suben en la lista a quien cumple: es visibilidad gratis.', 'Delivery → incidencias y Reseñas, cada semana.', '#resenas'],
+    ['delivery', 'Pasar clientes a canal propio', 'Cada pedido que pasa de app a vuestra web o a recogida ahorra la comisión. Tarjeta con QR en la bolsa y una ventaja sólo en la web (extra gratis) es lo que mejor funciona.', 'Pedidos muestra los pedidos web; Clientes, quién repite.', '#pedidos'],
+    ['carta', 'Ingeniería de menú', 'Cruza lo que se vende con lo que deja: estrellas (proteger), caballos (subir algo o rodear de margen), joyas escondidas (promocionar) y a revisar (cambiar o quitar). Revisarlo cada trimestre.', 'Marketing → Productos dibuja el mapa con vuestros datos.', '#marketing'],
+    ['carta', 'Psicología del precio', 'Precios sin «€» y sin ceros (9,5 mejor que 9,50 €), producto ancla caro arriba para que el resto parezca razonable, y no ordenar por precio. Cartas de 7 productos por familia como mucho.', 'Carta y productos para cambiar precios y orden.', '#carta'],
+    ['carta', 'Subidas de precio sin perder clientes', 'Mejor varias pequeñas (3–5 %) que una grande, empezando por los productos menos sensibles (los más vendidos y con más fidelidad), y acompañar con algo nuevo en carta.', 'Rentabilidad → Subidas de precio mide cómo os han afectado las de este año.', '#rentabilidad'],
+    ['carta', 'Merma y raciones', 'La merma «invisible» (raciones generosas, errores, comida del personal sin apuntar) suele ser 2–4 puntos de food cost. Pesar la proteína en cada burrito es el control más rentable.', 'Escandallos tiene el gramaje de cada receta; Control y caja, las diferencias.', '#escandallos'],
+    ['equipo', 'Personal: horas por facturación', 'Mide ventas por hora trabajada (en fast-casual, 45–70 € sin IVA por hora). Ajustar turnos a las horas fuertes de cada día rinde más que recortar personas.', 'Panel e Informes enseñan qué horas y días venden más.', '#informes'],
+    ['equipo', 'Rotación', 'Cada persona que se va cuesta formar a otra (semanas de menos rendimiento). Horarios estables, propinas repartidas y una persona de referencia por turno reducen la rotación.', 'Usuarios para ver quién está en cada local.', '#usuarios'],
+    ['clientes', 'El cliente que repite vale 5 veces más', 'Captar un cliente nuevo cuesta 5–7 veces más que hacer volver a uno que ya vino. Un 5 % más de clientes que repiten puede subir el beneficio un 25 % o más.', 'Clientes y Marketing → Promociones (qué promo para nuevos, recurrentes e inactivos).', '#clientes'],
+    ['clientes', 'Reseñas: responder todas', 'Responder en 48 h (bien y mal) mejora la nota media y la confianza. Una reseña mala bien respondida convence a quien la lee después.', 'Reseñas con todas las de Google, Uber y Glovo.', '#resenas'],
+    ['tendencias', 'Lo que pide el cliente en 2026', 'Comida para llevar de calidad, opciones con más proteína y más ligeras, transparencia de alérgenos, pedido sin esperas (QR, web) y experiencias con identidad propia. Mexicano «auténtico pero informal» sigue creciendo en España.', 'Ideas concretas en Marketing → Ideas y campañas.', '#marketing'],
+    ['tendencias', 'Catering y eventos', 'Bodas (recena), empresas y cumpleaños crecen en el fast-casual porque dan volumen con fecha cerrada y cobro por adelantado. Un evento al mes de 50 personas mueve el resultado de un local.', 'Catering para presupuestar y hacer el seguimiento.', '#catering'],
+  ];
+  const G = { numeros: ['Números', 'oro'], delivery: ['Delivery', 'uber'], carta: ['Carta y precios', 'rojo'], equipo: ['Equipo', 'gris'], clientes: ['Clientes', 'azul'], tendencias: ['Tendencias', 'verde'] };
+  function pinta() {
+    const el = document.getElementById('rc-biblio'); if (!el || el.dataset.ok) return; el.dataset.ok = 1;
+    el.innerHTML = `<div class="panel bb-panel"><div class="panel-cab"><div><h2>Biblioteca de hostelería</h2><p class="nota">Lecturas cortas del sector, elegidas para lo que sois: mexicano fast-casual, 4 locales, sala + delivery. Cada una dice dónde mirarlo aquí.</p></div></div>
+      <div class="pestanas mk-filtros"><button type="button" data-bb="" class="activa">Todo</button>${Object.entries(G).map(([k, [n]]) => `<button type="button" data-bb="${k}">${n}</button>`).join('')}</div>
+      <div class="mk-ideas">${T.map(([g, t, d, aqui, h]) => `<article class="mk-idea bb" data-g="${g}"><span class="tag ${G[g][1]}">${G[g][0]}</span><b>${t}</b><p>${d}</p><a class="bb-aqui" href="${h}">${aqui} →</a></article>`).join('')}</div></div>`;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bb]'); if (!b) return;
+    document.querySelectorAll('[data-bb]').forEach(x => x.classList.toggle('activa', x === b)); document.querySelectorAll('.bb').forEach(c => { c.hidden = b.dataset.bb && c.dataset.g !== b.dataset.bb; }); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pinta); else pinta();
+})();

@@ -10,8 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="admin.css?v=202612060128">
-<link rel="stylesheet" href="/pedir/estilo.css?v=202612060128">
+<link rel="stylesheet" href="admin.css?v=202612141014">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612141014">
+<link rel="stylesheet" href="admin-extra.css?v=202612141014">
 </head>
 <body>
 
@@ -29,12 +30,13 @@
 
 <div class="app" id="vista-app" hidden>
   <aside class="lateral">
-    <div class="lat-marca"><img src="/img/logo-tinta.png" alt="Órale Padre" width="36" height="36"><span>Órale Padre</span></div>
+    <div class="lat-marca"><img src="/img/logo.png" alt="Órale Padre" width="36" height="36"><span>Órale Padre</span></div>
     <nav id="a-nav" aria-label="Secciones">
       <p class="lat-grupo">Negocio</p>
       <a href="#panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/></svg><span>Panel</span></a>
       <a href="#recomendaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg><span>Recomendaciones</span></a>
       <a href="#analisis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M9 20V4M14 20v-6M19 20V8M2 20h20"/></svg><span>Análisis y costes</span></a>
+      <a href="#rentabilidad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg><span>Rentabilidad</span><i class="nuevo-sec">NUEVO</i></a>
       <a href="#resumen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Ventas y facturas</span></a>
       <a href="#pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg><span>Pedidos</span><em class="cuenta-nuevos" id="a-nuevos" hidden></em></a>
       <a href="#informes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"/></svg><span>Informes</span></a>
@@ -45,6 +47,8 @@
       <a href="#control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Control y caja</span></a>
       <a href="#clientes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8"/></svg><span>Clientes</span></a>
       <a href="#promos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8zM7 7h.01"/></svg><span>Promociones</span></a>
+      <a href="#marketing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg><span>Marketing</span><i class="nuevo-sec">NUEVO</i></a>
+      <a href="#catering"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M5 18a7 7 0 0114 0M12 8V6M10 6h4"/></svg><span>Catering</span><i class="nuevo-sec">NUEVO</i></a>
       <p class="lat-grupo">Local</p>
       <a href="#plano"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 12h7M14 3v6M14 14h7"/></svg><span>Plano del local</span></a>
       <a href="#local"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12zM12 12a2 2 0 100-4 2 2 0 000 4"/></svg><span>Local y horario</span></a>
@@ -249,6 +253,26 @@
         </nav>
       </aside>
     </div>
+    <div class="panel ev" id="pn-evol">
+      <div class="panel-cab ev-cab"><div><h2>Evolución</h2><p class="nota" id="ev-rango"></p></div>
+        <label class="ev-comp">Comparar con <select id="ev-comp"><option value="prev">Periodo anterior</option><option value="4s">Hace 4 semanas</option><option value="ano">Hace un año</option></select></label></div>
+      <div class="ev-ctrl">
+        <div class="ev-seg" role="group" aria-label="Periodo">
+          <button type="button" data-evp="7">7 días</button><button type="button" data-evp="mes">Este mes</button><button type="button" data-evp="28">4 semanas</button><button type="button" data-evp="84">12 semanas</button><button type="button" data-evp="pers">Personalizado</button>
+        </div>
+        <span class="ev-pers" id="ev-pers" hidden><input type="date" id="ev-desde" aria-label="Desde"><span>a</span><input type="date" id="ev-hasta" aria-label="Hasta"></span>
+        <div class="ev-seg" role="group" aria-label="Qué mirar">
+          <button type="button" data-evm="eur">Facturación</button><button type="button" data-evm="n">Pedidos</button><button type="button" data-evm="tm">Ticket medio</button>
+        </div>
+        <div class="ev-seg" role="group" aria-label="Canal">
+          <button type="button" data-evc="total">Total</button><button type="button" data-evc="local">Local</button><button type="button" data-evc="uber">Uber</button><button type="button" data-evc="glovo">Glovo</button><button type="button" data-evc="todos">Por canal</button>
+        </div>
+      </div>
+      <div class="ev-kpis" id="ev-kpis"></div>
+      <div class="ev-graf" id="ev-graf"></div>
+      <div class="ev-ley" id="ev-ley"></div>
+      <p class="nota ev-nota" id="ev-nota"></p>
+    </div>
     <p class="aviso aviso-suave" id="pn-sincoste" hidden></p>
     <div class="pn-fila">
       <div class="panel"><div class="panel-cab"><h2 id="pn-graf-tit">Ventas</h2><span class="ley-mini"><i></i>Sala y web <i class="d"></i>Delivery</span></div><div class="graf" id="pn-graf"></div></div>
@@ -408,6 +432,47 @@
     </div>
   </section>
 
+  <!-- ══ RENTABILIDAD ══ -->
+  <section class="sec" data-sec="rentabilidad" hidden>
+    <header class="cab">
+      <div><h1>Rentabilidad</h1><p>La cuenta de resultados del restaurante: lo que se vende, lo que cuesta (variable y fijo) y lo que queda, comparado con lo que es sano en hostelería. Con simulador, recomendaciones y el seguimiento de las subidas de precio.</p></div>
+      <div class="cab-acc"><input type="month" id="rt-mes" aria-label="Mes"></div>
+    </header>
+    <div class="pestanas" role="tablist">
+      <button type="button" data-rttab="cuenta" class="activa">Cuenta de resultados</button>
+      <button type="button" data-rttab="precios">Subidas de precio</button>
+      <button type="button" data-rttab="costes">Tus costes fijos</button>
+    </div>
+    <p class="aviso" id="rt-error" role="alert" hidden></p>
+    <div id="rt-cuerpo"></div>
+  </section>
+
+  <!-- ══ MARKETING ══ -->
+  <section class="sec" data-sec="marketing" hidden>
+    <header class="cab">
+      <div><h1>Marketing</h1><p>Qué promocionar, cuándo y cómo, con vuestros datos: días flojos, histórico de promos, productos que conviene empujar, menús y campañas para calle, local, delivery, redes y oficinas.</p></div>
+    </header>
+    <div class="pestanas" role="tablist">
+      <button type="button" data-mktab="ahora" class="activa">Qué hacer ahora</button>
+      <button type="button" data-mktab="promos">Promociones</button>
+      <button type="button" data-mktab="productos">Productos</button>
+      <button type="button" data-mktab="menus">Creador de menús</button>
+      <button type="button" data-mktab="ideas">Ideas y campañas</button>
+    </div>
+    <p class="aviso" id="mk-error" role="alert" hidden></p>
+    <div id="mk-cuerpo"></div>
+  </section>
+
+  <!-- ══ CATERING ══ -->
+  <section class="sec" data-sec="catering" hidden>
+    <header class="cab">
+      <div><h1>Catering</h1><p>Presupuestos de eventos (bodas, empresas, cumpleaños) con coste, margen y personal; seguimiento de cada solicitud hasta que se cierra.</p></div>
+      <div class="cab-acc"><button class="b b-ok" type="button" id="ct-nuevo">+ Nuevo presupuesto</button></div>
+    </header>
+    <p class="aviso" id="ct-error" role="alert" hidden></p>
+    <div id="ct-cuerpo"></div>
+  </section>
+
   <!-- ══ RECOMENDACIONES ══ -->
   <section class="sec" data-sec="recomendaciones" hidden>
     <header class="cab">
@@ -427,6 +492,7 @@
       <button type="button" data-rcfiltro="bien">Va bien <em></em></button>
     </div>
     <div id="rc-cuerpo"></div>
+    <div id="rc-biblio"></div>
     <p class="nota rc-pie">Las referencias (food cost 28–32 %, 7 de cada 10 tickets con bebida, incidencias de delivery por debajo del 3–4 %, Google 4,5 o más, retorno mínimo de anuncios según vuestro margen…) son las habituales del sector para un local de comida rápida de calidad, y las ideas de precio y carta vienen de estudios de ingeniería de menús y psicología del consumo: sirven de guía, no sustituyen tu criterio.</p>
   </section>
 
@@ -993,34 +1059,40 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612060128"></script>
-<script src="/pedir/acceso.js?v=202612060128"></script>
-<script src="/pedir/plano.js?v=202612060128"></script>
+<script src="/pedir/api.js?v=202612141014"></script>
+<script src="/pedir/acceso.js?v=202612141014"></script>
+<script src="/pedir/plano.js?v=202612141014"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612060128"></script>
-<script src="/pedir/factura.js?v=202612060128"></script>
-<script src="sec-plano.js?v=202612060128"></script>
-<script src="gestoria.js?v=202612060128"></script>
-<script src="sec-resumen.js?v=202612060128"></script>
-<script src="sec-facturas.js?v=202612060128"></script>
-<script src="sec-carta.js?v=202612060128"></script>
-<script src="sec-escandallos.js?v=202612060128"></script>
-<script src="sec-recomendaciones.js?v=202612060128"></script>
-<script src="sec-analisis.js?v=202612060128"></script>
-<script src="sec-local.js?v=202612060128"></script>
-<script src="sec-pedidos.js?v=202612060128"></script>
-<script src="sec-reservas.js?v=202612060128"></script>
-<script src="sec-clientes.js?v=202612060128"></script>
-<script src="sec-control.js?v=202612060128"></script>
-<script src="sec-panel.js?v=202612060128"></script>
-<script src="sec-delivery-mes.js?v=202612060128"></script>
-<script src="sec-delivery.js?v=202612060128"></script>
-<script src="sec-promos.js?v=202612060128"></script>
-<script src="sec-informes.js?v=202612060128"></script>
-<script src="sec-resenas.js?v=202612060128"></script>
-<script src="sec-equipo.js?v=202612060128"></script>
-<script src="admin.js?v=202612060128"></script>
-<script src="/pedir/guia.js?v=202612060128"></script>
+<script src="/pedir/ticket.js?v=202612141014"></script>
+<script src="/pedir/factura.js?v=202612141014"></script>
+<script src="sec-plano.js?v=202612141014"></script>
+<script src="gestoria.js?v=202612141014"></script>
+<script src="sec-resumen.js?v=202612141014"></script>
+<script src="sec-facturas.js?v=202612141014"></script>
+<script src="sec-carta.js?v=202612141014"></script>
+<script src="sec-escandallos.js?v=202612141014"></script>
+<script src="sec-recomendaciones.js?v=202612141014"></script>
+<script src="sec-analisis.js?v=202612141014"></script>
+<script src="sec-rentabilidad.js?v=202612141014"></script>
+<script src="sec-marketing.js?v=202612141014"></script>
+<script src="sec-catering.js?v=202612141014"></script>
+<script src="sec-biblioteca.js?v=202612141014"></script>
+<script src="sec-local.js?v=202612141014"></script>
+<script src="sec-pedidos.js?v=202612141014"></script>
+<script src="sec-reservas.js?v=202612141014"></script>
+<script src="sec-clientes.js?v=202612141014"></script>
+<script src="sec-control.js?v=202612141014"></script>
+<script src="datos-diarios.js?v=202612141014"></script>
+<script src="sec-evolucion.js?v=202612141014"></script>
+<script src="sec-panel.js?v=202612141014"></script>
+<script src="sec-delivery-mes.js?v=202612141014"></script>
+<script src="sec-delivery.js?v=202612141014"></script>
+<script src="sec-promos.js?v=202612141014"></script>
+<script src="sec-informes.js?v=202612141014"></script>
+<script src="sec-resenas.js?v=202612141014"></script>
+<script src="sec-equipo.js?v=202612141014"></script>
+<script src="admin.js?v=202612141014"></script>
+<script src="/pedir/guia.js?v=202612141014"></script>
 </body>
 </html>
 

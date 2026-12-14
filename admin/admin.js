@@ -54,8 +54,8 @@
     ir();
   }
 
-  const SECCIONES = ['panel', 'recomendaciones', 'analisis', 'resumen', 'informes', 'resenas', 'pedidos', 'delivery', 'control', 'carta', 'escandallos', 'clientes', 'promos', 'plano', 'reservas', 'local', 'usuarios'];
-  const TITULOS = { informes: 'Informes', resenas: 'Reseñas', reservas: 'Reservas', carta: 'Carta y productos', escandallos: 'Escandallos', plano: 'Plano del local', promos: 'Promociones', local: 'Local y horario', usuarios: 'Usuarios' };
+  const SECCIONES = ['panel', 'recomendaciones', 'analisis', 'rentabilidad', 'marketing', 'catering', 'resumen', 'informes', 'resenas', 'pedidos', 'delivery', 'control', 'carta', 'escandallos', 'clientes', 'promos', 'plano', 'reservas', 'local', 'usuarios'];
+  const TITULOS = { rentabilidad: 'Rentabilidad', marketing: 'Marketing', catering: 'Catering', informes: 'Informes', resenas: 'Reseñas', reservas: 'Reservas', carta: 'Carta y productos', escandallos: 'Escandallos', plano: 'Plano del local', promos: 'Promociones', local: 'Local y horario', usuarios: 'Usuarios' };
   async function ir() {
     const sec = SECCIONES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'panel';
     const mod = window.ADMIN[sec];
