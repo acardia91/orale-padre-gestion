@@ -240,6 +240,12 @@
       const i = t.findIndex(x => x.mes === r.mes && x.local === r.local && x.plataforma === r.plataforma); if (i >= 0) t[i] = r; else t.push(r); }); guarda('op-demo-delivery-mes', t); return (filas || []).length; },
     async guardarInforme(fecha, datos) { const t = lee('op-demo-informes', []).filter(x => x.fecha !== fecha); t.push({ fecha, datos }); guarda('op-demo-informes', t); },
     async costes(local) { return lee('op-demo-costes', {})[local] || {}; },
+    async docs(local, tipo) { return lee('op-demo-docs', []).filter(d => d.local === local && (!tipo || d.tipo === tipo)); },
+    async guardarDoc(d) { const t = lee('op-demo-docs', []); const x = { ...d, id: d.id || uuid(), actualizado: new Date().toISOString(), creado: d.creado || new Date().toISOString() };
+      const i = t.findIndex(y => y.id === x.id); if (i >= 0) t[i] = x; else t.push(x); guarda('op-demo-docs', t); return x; },
+    async borrarDoc(id) { guarda('op-demo-docs', lee('op-demo-docs', []).filter(d => d.id !== id)); },
+    async cateringPeticiones() { return lee('op-demo-catering-pet', []); },
+    async cateringEstado() {},
     async ajustesDelivery() { return lee('op-demo-deliv-ajustes', {}); },
     async guardarAjustesDelivery(d) { guarda('op-demo-deliv-ajustes', d); },
     async guardarCostes(local, costes) { const t = lee('op-demo-costes', {}); t[local] = t[local] || {};
@@ -783,6 +789,15 @@
     async guardarInforme(fecha, datos, fuente) { ok(await cliente().rpc('guardar_informe_diario', { p_fecha: fecha, p_datos: datos, p_fuente: fuente || 'agente' })); },
     async resumenesDelivery(desde, hasta) { return ok(await cliente().from('delivery_resumen').select('*').gte('fecha', desde).lte('fecha', hasta).order('fecha', { ascending: false })); },
     async guardarDelivery(filas, resumenes, fuente) { return ok(await cliente().rpc('guardar_delivery', { p_filas: filas || [], p_resumenes: resumenes || [], p_fuente: fuente || 'manual' })); },
+    // Documentos del admin (costes fijos por local, menús de marketing, presupuestos de catering): tabla admin_docs, sólo encargados.
+    async docs(local, tipo) { let q = cliente().from('admin_docs').select('*').eq('local', local); if (tipo) q = q.eq('tipo', tipo); return ok(await q.order('actualizado', { ascending: false })); },
+    async guardarDoc(d) { const fila = { local: d.local, tipo: d.tipo, titulo: d.titulo || null, datos: d.datos || {}, actualizado: new Date().toISOString() };
+      if (d.id) return ok(await cliente().from('admin_docs').update(fila).eq('id', d.id).select().single());
+      return ok(await cliente().from('admin_docs').insert(fila).select().single()); },
+    async borrarDoc(id) { ok(await cliente().from('admin_docs').delete().eq('id', id)); },
+    // Peticiones de catering de la web (necesita 73-catering-admin; si no está, devuelve null)
+    async cateringPeticiones() { const { data, error } = await cliente().rpc('catering_peticiones'); if (error) { if (/function|not find|does not exist|PGRST202/i.test(error.message + error.code)) return null; throw error; } return data || []; },
+    async cateringEstado(id, estado) { ok(await cliente().rpc('catering_estado', { p_id: id, p_estado: estado })); },
     async costes(local) { return Object.fromEntries(ok(await cliente().from('costes_producto').select('producto,coste,fuente').eq('local', local)).map(r => [r.producto, r])); },
     async ajustesDelivery() { const r = ok(await cliente().from('delivery_ajustes').select('datos').maybeSingle()); return (r && r.datos) || {}; },
     async guardarAjustesDelivery(d) { ok(await cliente().rpc('guardar_ajustes_delivery', { p_datos: d })); },
