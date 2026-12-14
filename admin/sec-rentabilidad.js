@@ -51,14 +51,15 @@
     resultado: { r: [10, 20], ideal: 15, txt: 'Resultado antes de impuestos y amortizaciones (EBITDA): 10–15 % bueno; más de 15 % muy bueno; menos de 5 % es zona de riesgo.' },
   };
 
-  let LOCAL, LOCALES = [], tab = 'cuenta', mes = null, AJ = null, DOCS = {}, ULT = null, SIM = { precio: 0, fc: 0, ventas: 0, delivery: 0 };
+  let LOCAL, LOCALES = [], tab = 'cuenta', mes = null, AJ = null, DOCS = {}, ULT = null, INV = { anios: 5, sinDup: false }, SIM = { precio: 0, fc: 0, ventas: 0, delivery: 0 };
   const ids = () => LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL];
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
   const mesAnterior = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString('sv-SE').slice(0, 7); };
 
   async function docsCostes() {
     await Promise.all(ids().map(async id => { if (DOCS[id] !== undefined) return;
-      const ds = await api.docs(id).catch(() => []); DOCS[id] = { costes: ds.find(d => d.tipo === 'costes') || null, subidas: ds.filter(d => d.tipo === 'nota' && d.datos && d.datos.clase === 'subida_precio') }; }));
+      const ds = await api.docs(id).catch(() => []); DOCS[id] = { costes: ds.find(d => d.tipo === 'costes') || null, subidas: ds.filter(d => d.tipo === 'nota' && d.datos && d.datos.clase === 'subida_precio'),
+        inversiones: ds.filter(d => d.tipo === 'nota' && d.datos && d.datos.clase === 'inversion') }; }));
   }
 
   async function cargar() {
@@ -136,6 +137,43 @@
     pintaCuenta();
   }
 
+  /* Inversión de apertura (montaje, obra, mobiliario…): NO es un gasto del mes. Se reparte en años
+     (amortización) y se enseña debajo del EBITDA, para no hundir la cuenta del mes en que se pagó. */
+  function inversion() {
+    const docs = ids().flatMap(id => (DOCS[id] && DOCS[id].inversiones) || []); if (!docs.length) return null;
+    const lineas = docs.flatMap(d => (d.datos.lineas || []).map(l => ({ ...l, local: d.local })));
+    const dup = docs.reduce((s, d) => s + (+d.datos.posible_duplicado || 0), 0) * 100;
+    const conIva = lineas.reduce((s, l) => s + Math.round((+l.importe || 0) * 100), 0) - (INV.sinDup ? dup : 0);
+    const base = conIva / 1.21, inicio = lineas.map(l => l.mes).sort()[0] || mes;
+    const mensual = base / (INV.anios * 12); const activo = mes >= inicio;
+    const porMes = {}; lineas.forEach(l => { porMes[l.mes] = (porMes[l.mes] || 0) + Math.round((+l.importe || 0) * 100); });
+    return { docs, lineas, dup, conIva, base, inicio, mensual, activo, porMes, fuera: docs.flatMap(d => d.datos.fuera || []) };
+  }
+  function panelInversion() {
+    const U = ULT, I = inversion(); if (!I) return '';
+    const amortMes = I.activo ? I.mensual * U.parte : 0, despues = U.resultado - amortMes;
+    const resMes = U.parte ? U.resultado / U.parte : 0; const meses = resMes > 0 ? Math.ceil(I.base / resMes) : 0;
+    const mesTxt = m => new Date(m + '-15').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    const revisar = I.lineas.filter(l => l.estado === 'revisar');
+    return `<div class="panel rt-inv"><div class="panel-cab"><h2>Inversión de apertura y amortización</h2>
+        <div class="seg rt-seg" role="group" aria-label="Años para amortizar">${[3, 5, 7, 10].map(a => `<button type="button" class="b b-mini ${INV.anios === a ? 'activa' : ''}" data-rtinv="${a}">${a} años</button>`).join('')}</div></div>
+      <p class="nota">Lo que costó montar el local no es un gasto de un mes: se reparte en ${INV.anios} años (amortización). Por eso no entra en los costes fijos ni en el EBITDA de arriba, y aquí se ve aparte.</p>
+      <div class="pks">
+        <div class="pk"><small>Invertido</small><b>${eur0(I.base)}</b><span>sin IVA · ${eur0(I.conIva)} con IVA (el IVA se recupera)</span></div>
+        <div class="pk"><small>Amortización al mes</small><b>${eur0(I.mensual)}</b><span>${I.activo ? (U.parte < 1 ? `este mes, en proporción: ${eur0(amortMes)}` : `en ${INV.anios} años`) : 'el local aún no había abierto este mes'}</span></div>
+        <div class="pk ${U.hayFijos ? (despues >= 0 ? 'bien' : 'mal') : ''}"><small>Resultado después de amortizar</small><b>${U.hayFijos ? eur0(despues) : '—'}</b><span>${U.hayFijos ? `EBITDA ${eur0(U.resultado)} − amortización ${eur0(amortMes)}` : 'Pon los costes fijos'}</span></div>
+        <div class="pk"><small>Se recupera en</small><b>${!U.hayFijos ? '—' : meses ? meses + (meses === 1 ? ' mes' : ' meses') : 'no, de momento'}</b><span>${!U.hayFijos ? '' : meses ? `si cada mes gana como este (${eur0(resMes)} de EBITDA)` : 'este mes el EBITDA es negativo'}</span></div>
+      </div>
+      ${I.dup ? `<label class="rt-inv-dup"><input type="checkbox" data-rtinvdup ${INV.sinDup ? 'checked' : ''}> Quitar el posible pago repetido del rótulo (${eur0(I.dup)} con IVA) mientras se aclara</label>` : ''}
+      <details class="rt-inv-det"><summary>Qué se pagó y cuándo (${I.lineas.length} gastos${revisar.length ? `, ${revisar.length} por revisar` : ''})</summary>
+        <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Mes</th><th>Concepto</th><th>Proveedor</th><th class="num">Con IVA</th><th></th></tr></thead><tbody>
+        ${Object.keys(I.porMes).sort().map(m => `<tr class="rt-tit"><td colspan="3">${esc(mesTxt(m))}</td><td class="num"><b>${eur0(I.porMes[m])}</b></td><td></td></tr>` +
+          I.lineas.filter(l => l.mes === m).map(l => `<tr><td>${esc(l.fecha || '')}</td><td>${esc(l.concepto)}${l.nota ? `<small>${esc(l.nota)}</small>` : ''}</td><td>${esc(l.proveedor || '')}</td><td class="num">${eur0(Math.round(l.importe * 100))}</td><td>${l.estado === 'revisar' ? '<span class="tag oro">Revisar</span>' : l.estado === 'fechas' ? '<span class="tag">Fecha aprox.</span>' : ''}</td></tr>`).join('')).join('')}
+        </tbody></table></div>
+        ${I.fuera.length ? `<p class="nota">Fuera de la inversión: ${I.fuera.map(f => `${esc(f.concepto)} (${eur0(f.importe * 100)}): ${esc(f.motivo)}`).join(' · ')}.</p>` : ''}
+      </details></div>`;
+  }
+
   function pintaCuenta() {
     const U = ULT; const { V, F } = U; const tot = V.total;
     const k = (cls, t, v, s) => `<div class="pk ${cls}"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
@@ -192,10 +230,13 @@
         `<tr class="rt-total"><td><b>Total fijos</b></td><td class="num"><b>${eur0(U.fijos)}</b></td><td class="num">${p1(pc(U.fijos, tot))} %</td><td></td><td></td></tr>`
         : '<tr><td colspan="5" class="nota">Sin apuntar todavía. <a href="#" data-rttab="costes">Ponlos aquí</a>.</td></tr>'}
       ${U.hayFijos ? `<tr class="rt-tit"><td colspan="5">Resultado</td></tr>${fila('Prime cost (producto + personal)', U.producto + F.personal, 'prime', 'El indicador que más miran los grupos de restauración')}
-        ${fila('Resultado antes de impuestos (EBITDA)', U.resultado, 'resultado', 'Sin amortizaciones ni impuesto de sociedades')}` : ''}
+        ${fila('Resultado antes de impuestos (EBITDA)', U.resultado, 'resultado', 'Sin amortizaciones ni impuesto de sociedades')}
+        ${(() => { const I = inversion(); if (!I || !I.activo) return ''; const am = I.mensual * U.parte;
+          return fila('Amortización de la apertura', am, '', `Montaje repartido en ${INV.anios} años · <a href="#" data-rtinvver>ver detalle</a>`, true) + fila('Resultado después de amortizar', U.resultado - am, '', 'Lo que queda contando lo invertido en abrir'); })()}` : ''}
       </tbody></table></div></div>`;
 
     html += panelCanales();
+    html += panelInversion();
 
     // Simulador
     html += `<div class="panel rt-sim"><div class="panel-cab"><h2>¿Y si…? Simulador</h2><span class="nota">Mueve las palancas y mira cómo cambia el resultado del mes</span></div>
@@ -397,12 +438,18 @@
     const vc = e.target.closest && e.target.closest('[data-rtcanal],[data-rtfijos]');
     if (vc && vc.closest('[data-sec="rentabilidad"]')) { if (vc.dataset.rtcanal) VCANAL = vc.dataset.rtcanal; else FIJOS_CANAL = !FIJOS_CANAL;
       const box = document.querySelector('.rt-canales'); if (box) box.outerHTML = panelCanales(); return; }
+    const iv = e.target.closest && e.target.closest('[data-rtinv],[data-rtinvver]');
+    if (iv && iv.closest('[data-sec="rentabilidad"]')) { e.preventDefault();
+      if (iv.dataset.rtinv) { INV.anios = +iv.dataset.rtinv; pintaCuenta(); }
+      const d = document.querySelector('.rt-inv'); if (d) { if (iv.hasAttribute('data-rtinvver')) d.querySelector('details').open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     const t = e.target.closest && e.target.closest('[data-rttab]');
     if (t && t.closest('[data-sec="rentabilidad"]')) { e.preventDefault(); tab = t.dataset.rttab; cargar(); return; }
     const b = e.target.closest && e.target.closest('[data-rtborra]'); if (!b) return;
     if (!confirm('¿Quitar esta subida apuntada?')) return;
     try { await api.borrarDoc(b.dataset.rtborra); Object.values(DOCS).forEach(d => { if (d && d.subidas) d.subidas = d.subidas.filter(x => x.id !== b.dataset.rtborra); }); await precios(); } catch (ex) { alert(mensajeError(ex)); }
   });
+  document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-rtinvdup]')) return; INV.sinDup = e.target.checked; pintaCuenta();
+    const d = document.querySelector('.rt-inv'); if (d) d.scrollIntoView({ block: 'start' }); });
   document.addEventListener('input', e => { const r = e.target.closest && e.target.closest('[data-rtsim]'); if (!r) return; SIM[r.dataset.rtsim] = +r.value; simula(); });
   $('#rt-mes').onchange = e => { if (e.target.value) { mes = e.target.value; cargar(); } };
 
