@@ -51,34 +51,69 @@
   const pantallaEncendida = async () => { try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !candado) { candado = await navigator.wakeLock.request('screen'); candado.addEventListener('release', () => { candado = null; }); } } catch (e) { candado = null; } };
   if (enApp) { pantallaEncendida(); document.addEventListener('visibilitychange', pantallaEncendida); }
 
-  /* ── Sesión ── */
+  /* ── Sesión ──
+     Una sola forma de entrar: 1) ¿en qué local estás?  2) tu nombre + PIN. Sirve igual en la tablet del local
+     y en el móvil de cada uno. El email queda sólo para encargados (dejar una tablet abierta para el local).
+     /comandas sin sesión manda aquí con ?a=comandas y, al entrar, se vuelve a Comandas. */
+  const QS = new URLSearchParams(location.search);
+  const IR_COMANDAS = QS.get('a') === 'comandas';
+  let MODO_CAMARERO = false;            // sesión personal (nombre + PIN), no la del local
+  let nombresLocal = {};
+  const nombreCorto = n => String(n || '').replace(/^Órale Padre\s*/, '');
+  const trasEntrar = s => {
+    if (IR_COMANDAS) { location.replace('/comandas/?local=' + encodeURIComponent(s.locales.includes(LOCAL) ? LOCAL : s.locales[0])); return; }
+    entrar(s);
+  };
   (async () => {
     let s = null; try { s = await api.sesion(); } catch (e) { s = null; }
-    if (!s) { $('#vista-entrar').hidden = false; return; }
-    entrar(s);
+    if (!s) { pantallaEntrada(); return; }
+    trasEntrar(s);
   })();
-  // TPV camarero (?movil): se entra sólo con usuario + PIN. Este móvil lo recuerda para la próxima vez.
-  const MODO_CAMARERO = new URLSearchParams(location.search).has('movil') || ls('op-tpv-movil') === true;
-  if (MODO_CAMARERO && !DEMO) { ls('op-tpv-movil', true); $('#form-entrar').hidden = true; $('#form-camarero').hidden = false; }
-  $('#e-a-local').onclick = () => ls('op-tpv-movil', false);
+  async function pantallaEntrada() {
+    $('#vista-entrar').hidden = false;
+    let ls_ = [];
+    try { ls_ = await api.localesConPedidos(); } catch (e) { ls_ = []; }
+    if (!ls_.length) ls_ = [{ id: 'tomares', nombre: 'Tomares' }, { id: 'san-luis', nombre: 'San Luis' }, { id: 'remedios', nombre: 'Los Remedios' }, { id: 'sevilla-este', nombre: 'Sevilla Este' }];
+    ls_.forEach(l => { nombresLocal[l.id] = nombreCorto(l.nombre); });
+    $('#e-locales').innerHTML = ls_.map(l => `<button type="button" class="e-loc" data-local="${esc(l.id)}">${esc(nombreCorto(l.nombre))}</button>`).join('');
+    // Si la dirección ya trae el local (p. ej. el icono de la tablet de San Luis), se salta este paso.
+    const pedido = QS.get('local');
+    if (pedido && nombresLocal[pedido]) elegirLocal(pedido);
+  }
+  function elegirLocal(id) {
+    LOCAL = id; ls('op-tpv-local', id);
+    $('#ec-local').textContent = 'Órale Padre · ' + (nombresLocal[id] || id);
+    $('#paso-local').hidden = true; $('#form-entrar').hidden = true; $('#form-camarero').hidden = false; $('#ec-error').hidden = true;
+    setTimeout(() => ($('#ec-usuario').value ? $('#ec-pin') : $('#ec-usuario')).focus(), 50);
+  }
+  $('#e-locales').addEventListener('click', e => { const b = e.target.closest('[data-local]'); if (b) elegirLocal(b.dataset.local); });
+  $('#ec-cambiar').onclick = () => { $('#form-camarero').hidden = true; $('#paso-local').hidden = false; };
+  $('#e-a-email').onclick = e => { e.preventDefault(); $('#form-camarero').hidden = true; $('#form-entrar').hidden = false; $('#e-email').focus(); };
+  $('#e-a-pin').onclick = () => { $('#form-entrar').hidden = true; $('#form-camarero').hidden = false; };
   { const u = ls('op-tpv-usuario'); if (u) { $('#ec-usuario').value = u; } }
   $('#form-camarero').addEventListener('submit', async e => {
     e.preventDefault(); $('#ec-error').hidden = true; const b = $('#ec-entrar'); b.disabled = true; b.textContent = 'Entrando…';
     const usuario = $('#ec-usuario').value.trim().toLowerCase(), pin = $('#ec-pin').value.trim();
-    try { const s = await api.entrarCamarero(usuario, pin); ls('op-tpv-usuario', usuario); $('#ec-pin').value = ''; entrar(s); }
+    try {
+      const s = await api.entrarCamarero(usuario, pin); ls('op-tpv-usuario', usuario); $('#ec-pin').value = '';
+      if (!s.locales.includes(LOCAL)) {       // PIN bien, pero no trabaja en el local elegido
+        await api.salir().catch(() => {});
+        throw new Error(`PIN: No tienes acceso a ${nombresLocal[LOCAL] || LOCAL}. Elige tu local o pídeselo a un encargado.`);
+      }
+      trasEntrar(s);
+    }
     catch (ex) { $('#ec-error').textContent = mensajeError(ex); $('#ec-error').hidden = false; $('#ec-pin').value = ''; $('#ec-pin').focus(); }
     finally { b.disabled = false; b.textContent = 'Entrar'; }
   });
-  if (!MODO_CAMARERO || DEMO) { /* nada */ } else setTimeout(() => { if (!$('#vista-entrar').hidden) ($('#ec-usuario').value ? $('#ec-pin') : $('#ec-usuario')).focus(); }, 300);
   $('#form-entrar').addEventListener('submit', async e => {
     e.preventDefault(); $('#e-error').hidden = true;
-    try { entrar(await api.entrar($('#e-email').value.trim(), $('#e-pass').value)); }
+    try { trasEntrar(await api.entrar($('#e-email').value.trim(), $('#e-pass').value)); }
     catch (ex) { $('#e-error').textContent = 'Email o contraseña incorrectos.'; $('#e-error').hidden = false; }
   });
   $('#b-salir').onclick = async () => { if (confirm(DEMO ? '¿Salir del modo prueba? Después podrás entrar con tu usuario.' : '¿Cerrar sesión en este TPV?')) { await api.salir(); fueraDeSesion(); } };
 
   async function entrar(s) {
-    SESION = s;
+    SESION = s; MODO_CAMARERO = /@equipo\.oralepadre\.com$/i.test(s.email || '');
     if (!s.locales.length) { $('#e-error').textContent = 'Tu usuario no tiene ningún local asignado.'; $('#e-error').hidden = false; $('#vista-entrar').hidden = false; return; }
     if (!s.locales.includes(LOCAL)) LOCAL = s.locales[0];
     ls('op-tpv-local', LOCAL);
@@ -123,7 +158,27 @@
     $('#bl-local').textContent = 'Órale Padre · ' + ((local && local.nombre) ? local.nombre.replace(/^Órale Padre\s*/, '') : $('#t-local').textContent);
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     $('#bloqueo').hidden = false;
+    pintaLocalesBloqueo();
   }
+  // Tablet con acceso a varios locales: se elige el local aquí mismo, antes del PIN.
+  async function pintaLocalesBloqueo() {
+    const el = $('#bl-locales'), ids = [...new Set([LOCAL, ...((SESION && SESION.locales) || [])])];
+    if (!pintaLocalesBloqueo.nombres) {
+      pintaLocalesBloqueo.nombres = Object.fromEntries(await Promise.all(ids.map(async id => {
+        try { return [id, (await api.local(id)).nombre.replace(/^Órale Padre\s*/, '')]; } catch (e) { return [id, id]; } })));
+    }
+    const n = pintaLocalesBloqueo.nombres;
+    $('#bl-local').textContent = 'Órale Padre · ' + (n[LOCAL] || LOCAL);   // el nombre bueno aunque el local aún no haya cargado
+    if (ids.length < 2) { el.hidden = true; return; }
+    el.innerHTML = ids.map(id => `<button type="button" data-local="${esc(id)}" class="${id === LOCAL ? 'activo' : ''}" aria-pressed="${id === LOCAL}">${esc(n[id] || id)}</button>`).join('');
+    el.hidden = false;
+  }
+  $('#bl-locales').addEventListener('click', e => {
+    const b = e.target.closest('[data-local]'); if (!b || b.dataset.local === LOCAL) return;
+    if (Object.values(pendientes).some(l => l.length) && !confirm('Hay productos sin enviar a cocina en este local. ¿Cambiar de local igualmente?')) return;
+    ls('op-tpv-local', b.dataset.local);
+    const q = new URLSearchParams(location.search); q.set('local', b.dataset.local); location.search = '?' + q.toString().replace('demo=&', 'demo&').replace(/demo=$/, 'demo');
+  });
   function pintaPin() { $('#bl-puntos').innerHTML = pin ? '<i></i>'.repeat(pin.length) : '<span>Teclea tu PIN</span>'; }
   async function probarPin() {
     if (pin.length < 4) { $('#bl-error').textContent = 'El PIN tiene al menos 4 cifras.'; $('#bl-error').hidden = false; return; }

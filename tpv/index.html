@@ -15,35 +15,41 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="tpv.css?v=202612141022">
-<link rel="stylesheet" href="/pedir/estilo.css?v=202612141022">
+<link rel="stylesheet" href="tpv.css?v=202612151932">
+<link rel="stylesheet" href="/pedir/estilo.css?v=202612151932">
 </head>
 <body>
 
-<!-- ── Entrar ── -->
+<!-- ── Entrar: 1) local  2) usuario + PIN. El email queda sólo para encargados (abrir una tablet). ── -->
 <section class="entrar" id="vista-entrar" hidden>
-  <form id="form-entrar">
+  <div class="e-caja" id="paso-local">
     <a class="e-volver" href="/">‹ Volver al inicio</a>
     <img src="/img/logo-tinta.png" alt="Órale Padre" width="160">
-    <h1>TPV</h1>
+    <h1>¿En qué local estás?</h1>
+    <div class="e-locales" id="e-locales"><p class="e-ayuda">Cargando locales…</p></div>
+    <p class="e-ayuda"><a href="/tpv/?demo">Practicar sin tocar nada real</a> · modo prueba</p>
+  </div>
+  <form id="form-camarero" hidden>
+    <button type="button" class="e-volver" id="ec-cambiar">‹ Cambiar de local</button>
+    <img src="/img/logo-tinta.png" alt="Órale Padre" width="160">
+    <h1>¿Quién eres?</h1>
+    <p class="e-local" id="ec-local"></p>
+    <label>Tu nombre<input id="ec-usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="p. ej. alicia" required></label>
+    <label>PIN<input id="ec-pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="current-password" required></label>
+    <button class="b b-ok" type="submit" id="ec-entrar">Entrar</button>
+    <p class="e-error" id="ec-error" role="alert" hidden></p>
+    <p class="e-ayuda">Tu nombre en minúsculas y sin tildes. Este aparato lo recuerda: la próxima vez sólo el PIN. ¿No tienes PIN? Pídeselo a un encargado.</p>
+    <p class="e-ayuda"><a href="#" id="e-a-email">Soy encargado: abrir este TPV con el email del local</a></p>
+  </form>
+  <form id="form-entrar" hidden>
+    <button type="button" class="e-volver" id="e-a-pin">‹ Volver a entrar con PIN</button>
+    <img src="/img/logo-tinta.png" alt="Órale Padre" width="160">
+    <h1>Abrir este TPV</h1>
+    <p class="e-pin-ayuda">Sólo para encargados: deja esta tablet abierta para el local. Después cada persona entra con su PIN en el teclado «¿Quién eres?».</p>
     <label>Email<input id="e-email" type="email" autocomplete="username" required></label>
     <label>Contraseña<input id="e-pass" type="password" autocomplete="current-password" required></label>
     <button class="b b-ok" type="submit">Entrar</button>
     <p class="e-error" id="e-error" role="alert" hidden></p>
-    <p class="e-pin-ayuda"><b>¿Tienes PIN?</b> El PIN no va aquí. Esta pantalla sale una sola vez por tablet: se abre con un <b>email y contraseña</b> (del local o de un encargado). Después aparece el teclado <b>«¿Quién eres?»</b> y ahí cada uno teclea su PIN.</p>
-    <p class="e-ayuda"><a href="/tpv/?demo">Practicar sin tocar nada real</a> · modo prueba para aprender a usar el TPV</p>
-    <p class="e-ayuda"><a href="/tpv/?movil" id="e-a-camarero">¿Eres camarero? Entra con tu usuario y PIN</a></p>
-  </form>
-  <form id="form-camarero" hidden>
-    <a class="e-volver" href="/">‹ Volver al inicio</a>
-    <img src="/img/logo-tinta.png" alt="Órale Padre" width="160">
-    <h1>TPV camarero</h1>
-    <label>Usuario<input id="ec-usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="tu nombre (p. ej. angy)" required></label>
-    <label>PIN<input id="ec-pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="current-password" required></label>
-    <button class="b b-ok" type="submit" id="ec-entrar">Entrar</button>
-    <p class="e-error" id="ec-error" role="alert" hidden></p>
-    <p class="e-ayuda">Tu usuario es tu nombre. ¿No tienes PIN o no te acuerdas? Pídeselo a un encargado.</p>
-    <p class="e-ayuda"><a href="/tpv/" id="e-a-local">Entrar con el email del local</a></p>
   </form>
 </section>
 
@@ -53,6 +59,7 @@
     <img src="/img/logo-tinta.png" alt="Órale Padre" width="110" height="37">
     <h1>¿Quién eres?</h1>
     <p id="bl-local"></p>
+    <div class="bl-locales" id="bl-locales" hidden></div>
     <div class="bl-puntos" id="bl-puntos" aria-live="polite"></div>
     <p class="err" id="bl-error" role="alert" hidden></p>
     <div class="bl-teclado" id="bl-teclado">
@@ -451,13 +458,13 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612141022"></script>
-<script src="/pedir/acceso.js?v=202612141022"></script>
+<script src="/pedir/api.js?v=202612151932"></script>
+<script src="/pedir/acceso.js?v=202612151932"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612141022"></script>
-<script src="/pedir/plano.js?v=202612141022"></script>
-<script src="/pedir/ayuda.js?v=202612141022"></script>
-<script src="tpv.js?v=202612141022"></script>
-<script src="/pedir/rapido.js?v=202612141022"></script>
+<script src="/pedir/ticket.js?v=202612151932"></script>
+<script src="/pedir/plano.js?v=202612151932"></script>
+<script src="/pedir/ayuda.js?v=202612151932"></script>
+<script src="tpv.js?v=202612151932"></script>
+<script src="/pedir/rapido.js?v=202612151932"></script>
 </body>
 </html>
