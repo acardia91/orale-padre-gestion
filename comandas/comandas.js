@@ -79,7 +79,8 @@ const HORA_EN_NOTA = /\b(\d{1,2}[:.h]\d{2}|\d{1,2}\s*(h|hrs?|horas?)\b|en\s+\d+\
   /* ── Sesión ── */
   (async function arranque() {
     let s = null; try { s = await api.sesion(); } catch (e) { s = null; }
-    if (!s) { $('#vista-entrar').hidden = false; return; }
+    // Sin sesión: se entra por la pantalla única del TPV (local → nombre + PIN) y vuelve aquí sola.
+    if (!s) { location.replace('/tpv/?a=comandas' + (new URLSearchParams(location.search).get('local') ? '&local=' + encodeURIComponent(new URLSearchParams(location.search).get('local')) : '')); return; }
     entrar(s);
   })();
   $('#form-entrar').addEventListener('submit', async e => {
