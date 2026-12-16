@@ -117,7 +117,7 @@
       filas.slice(0, 300).map(t => {
         const base = t.desglose_iva.reduce((s, d) => s + d.base, 0), cuota = t.desglose_iva.reduce((s, d) => s + d.cuota, 0);
         const imp = !propio(t);
-        return `<tr><td><b>${imp ? esc(t.numero) : esc(t.serie) + '-' + String(t.numero).padStart(6, '0')}</b>${imp ? '<small>Cuenta Last App</small>' : ''}</td>
+        return `<tr${imp ? '' : ` data-fila="${t.id}" class="r-fila" title="Pulsa para ver qué pidieron"`}><td><b>${imp ? esc(t.numero) : esc(t.serie) + '-' + String(t.numero).padStart(6, '0')}</b>${imp ? '<small>Cuenta Last App</small>' : ''}</td>
           ${varios ? `<td>${esc(nombreLocal(t.local))}</td>` : ''}<td>${fecha(t.fecha)}</td>
           <td>${imp ? '<span class="tag">Last App</span>' : t.cuenta_id ? 'Sala' : 'Web'}</td><td>${PAGO[t.metodo] || t.metodo}</td>
           <td>${t.promocion ? `<span class="tag">${esc(t.promocion.codigo)}</span>${t.promocion.nota ? `<small>${esc(t.promocion.nota)}</small>` : ''}` : ''}${t.descuento ? `<small>−${euros(t.descuento)}</small>` : ''}</td>
@@ -181,7 +181,22 @@
       } catch (e) { alert('No se pudo preparar el Excel: ' + (e.message || e)); }
       finally { b.disabled = false; b.textContent = txt; }
     };
-    $('#r-facturas').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (b) OP.imprimir(OP.ticketFactura(tickets.find(t => t.id === b.dataset.ver))); });
+    $('#r-facturas').addEventListener('click', e => {
+      const b = e.target.closest('[data-ver]'); if (b) { OP.imprimir(OP.ticketFactura(tickets.find(t => t.id === b.dataset.ver))); return; }
+      // Pulsar la fila: se despliega debajo lo que pidieron (y se pliega al volver a pulsar).
+      const tr = e.target.closest('tr[data-fila]'); if (!tr) return;
+      const sig = tr.nextElementSibling;
+      if (sig && sig.classList.contains('r-det')) { sig.remove(); tr.classList.remove('abierta'); return; }
+      const t = tickets.find(x => x.id === tr.dataset.fila); if (!t) return;
+      const lin = (t.lineas || []).map(l => `<li><span><b>${l.cantidad}×</b> ${esc(l.nombre)}`
+        + `${(l.opciones || []).filter(o => !/^sin extras$/i.test(o.nombre)).map(o => `<small>+ ${esc(o.nombre)}</small>`).join('')}`
+        + `${l.dto ? `<small>${l.dto === 100 ? 'Invitado' : 'Dto. ' + l.dto + ' %'}</small>` : ''}${l.nota ? `<small>Nota: ${esc(l.nota)}</small>` : ''}</span>`
+        + `<span>${euros(l.unitario * l.cantidad)}</span></li>`).join('');
+      const det = document.createElement('tr'); det.className = 'r-det';
+      det.innerHTML = `<td colspan="${tr.children.length}"><ul class="r-lineas">${lin || '<li>Sin líneas guardadas.</li>'}</ul>`
+        + `${t.descuento ? `<p class="nota">Descuento: −${euros(t.descuento)}</p>` : ''}</td>`;
+      tr.after(det); tr.classList.add('abierta');
+    });
   }
 
   window.ADMIN = window.ADMIN || {};

@@ -740,3 +740,11 @@ textarea{resize:vertical}
 .rc-ag-cal{margin:12px 0 0;font-size:13px}
 .dm-cmp td:first-child{width:34%;color:var(--tinta-2)}
 .dm-cmp td{white-space:nowrap}
+/* Facturas simplificadas: pulsar una fila despliega lo que pidieron */
+#r-facturas tr.r-fila{cursor:pointer}
+#r-facturas tr.r-fila:hover td,#r-facturas tr.r-fila.abierta td{background:rgba(0,0,0,.03)}
+#r-facturas tr.r-det td{background:rgba(0,0,0,.03);padding:4px 10px 14px}
+.r-lineas{list-style:none;margin:0;padding:0;max-width:min(560px,calc(100vw - 90px));position:sticky;left:10px}
+.r-lineas li{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px dashed var(--borde)}
+.r-lineas li:last-child{border-bottom:0}
+.r-lineas small{display:block;color:var(--humo);font-size:12px}
