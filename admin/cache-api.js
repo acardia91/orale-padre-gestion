@@ -37,8 +37,13 @@
     if (ESTABLES.has(m)) return 30 * 60000;          // carta, costes…: como mucho 30 min (y se refrescan por detrás pasados 10)
     const fechas = args.filter(a => typeof a === 'string' && /^\d{4}-\d{2}-\d{2}/.test(a)).map(a => a.slice(0, 10));
     if (!fechas.length || !fechas.every(f => f < hoy())) return 0;
-    const ult = fechas.sort().pop(); return (new Date(hoy()) - new Date(ult)) / DIA <= 3 ? 6 * 3600000 : 3 * DIA;
+    const ult = fechas.sort().pop(), reciente = (new Date(hoy()) - new Date(ult)) / DIA <= 3;
+    // Delivery y Last App de los últimos días los cargan los agentes por la mañana (o a mano): copia corta, 10 min.
+    if (reciente && TARDIOS.has(m)) return 10 * 60000;
+    return reciente ? 6 * 3600000 : 3 * DIA;
   };
+  const TARDIOS = new Set(['deliveryEntre', 'resumenesDelivery', 'deliveryMensual', 'ventasImportadasEntre', 'productosImportados', 'informesDiarios', 'analisisDiario']);
+  const vacio = v => v == null || (Array.isArray(v) && v.length === 0);
   const hoy = () => new Date().toLocaleDateString('sv-SE');
   const ttl = (m, args) => {
     if (ESTABLES.has(m)) return 600000;
@@ -52,7 +57,7 @@
         const k = m + '|' + JSON.stringify(args); const h = C.get(k);
         if (h && Date.now() - h.t < h.ttl) return h.p;
         const vida = persiste(m, args), kp = MODO + '|' + k;
-        const fresco = () => Promise.resolve(fn.apply(api, args)).then(v => { if (vida) guardaP(kp, { v, t: Date.now() }); return v; });
+        const fresco = () => Promise.resolve(fn.apply(api, args)).then(v => { if (vida && !vacio(v)) guardaP(kp, { v, t: Date.now() }); return v; });   // lo vacío no se guarda: puede llegar luego
         const p = !vida ? fresco() : leeP(kp).then(g => {
           if (!g || Date.now() - g.t > vida) return fresco();
           if (ESTABLES.has(m) && Date.now() - g.t > 600000) { const q = fresco(); C.set(k, { p: q, t: Date.now(), ttl: ttl(m, args) }); q.catch(() => {}); }
