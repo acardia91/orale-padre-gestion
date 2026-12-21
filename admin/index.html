@@ -52,6 +52,7 @@
       <a href="#promos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12l-8 8-9-9V3h8zM7 7h.01"/></svg><span>Promociones</span></a>
       <a href="#marketing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg><span>Marketing</span><i class="nuevo-sec">NUEVO</i></a>
       <a href="#catering"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M5 18a7 7 0 0114 0M12 8V6M10 6h4"/></svg><span>Catering</span><i class="nuevo-sec">NUEVO</i></a>
+      <a href="#encasa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v10l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v10"/></svg><span>Órale en casa</span><i class="nuevo-sec">NUEVO</i></a>
       <p class="lat-grupo">Local</p>
       <a href="#plano"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 12h7M14 3v6M14 14h7"/></svg><span>Plano del local</span></a>
       <a href="#local"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12zM12 12a2 2 0 100-4 2 2 0 000 4"/></svg><span>Local y horario</span></a>
@@ -480,6 +481,16 @@
     </header>
     <p class="aviso" id="ct-error" role="alert" hidden></p>
     <div id="ct-cuerpo"></div>
+  </section>
+
+  <!-- ══ ÓRALE EN CASA (cajas de tacos con envío) ══ -->
+  <section class="sec" data-sec="encasa" hidden>
+    <header class="cab">
+      <div><h1>Órale en casa</h1><p>Cajas de tacos para montar en casa pedidas en la web, con envío refrigerado 24/48 h. Qué preparar cada día, estado de cada pedido y hoja de envío.</p></div>
+      <div class="cab-acc"><button class="b" type="button" id="ec-recargar">Actualizar</button></div>
+    </header>
+    <p class="aviso" id="ec-error" role="alert" hidden></p>
+    <div id="ec-cuerpo"></div>
   </section>
 
   <!-- ══ GASTO EN PRODUCTO ══ -->
@@ -1111,7 +1122,7 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612170933"></script>
+<script src="/pedir/api.js?v=202612211200"></script>
 <script src="cache-api.js?v=202612170933"></script>
 <script src="canales.js?v=202612170933"></script>
 <script src="/pedir/acceso.js?v=202612170933"></script>
@@ -1133,6 +1144,7 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="sec-proveedores.js?v=202612170933"></script>
 <script src="sec-marketing.js?v=202612170933"></script>
 <script src="sec-catering.js?v=202612170933"></script>
+<script src="sec-encasa.js?v=202612211200"></script>
 <script src="sec-biblioteca.js?v=202612170933"></script>
 <script src="sec-local.js?v=202612170933"></script>
 <script src="sec-pedidos.js?v=202612170933"></script>
@@ -1150,7 +1162,7 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="sec-informes.js?v=202612170933"></script>
 <script src="sec-resenas.js?v=202612170933"></script>
 <script src="sec-equipo.js?v=202612170933"></script>
-<script src="admin.js?v=202612170933"></script>
+<script src="admin.js?v=202612211200"></script>
 <script src="/pedir/guia.js?v=202612170933"></script>
 </body>
 </html>
