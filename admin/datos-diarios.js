@@ -16,8 +16,8 @@
     const h = cache.get(k); if (h && Date.now() - h.t < (hasta < new Date().toLocaleDateString('sv-SE') ? 600000 : 60000)) return h.p;
     const p = (async () => {
       const [locales, deliv] = await Promise.all([
-        Promise.all(ids.map(async id => ({ id, dias: await api.analisisDiario(id, desde, masUno(hasta)).catch(() => []) }))),
-        api.deliveryEntre(desde, hasta).catch(() => []),
+        Promise.all(ids.map(async id => ({ id, dias: await api.analisisDiario(id, desde, masUno(hasta)) }))),
+        api.deliveryEntre(desde, hasta),   // si falla, que se vea el error: antes salía «0 €»
       ]);
       const out = {};
       for (let f = desde; f <= hasta; f = masUno(f)) out[f] = sumaDia(f);
@@ -36,6 +36,7 @@
         const P = o[r.plataforma]; P.promos = (P.promos || 0) + (+r.promociones || 0); P.anuncios = (P.anuncios || 0) + (+r.anuncios || 0);
         if (r.neto != null) { P.conNeto = (P.conNeto || 0) + (+r.ventas || 0); P.neto = (P.neto || 0) + (+r.neto || 0); }
         if (r.comision != null) P.comision = (P.comision || 0) + (+r.comision || 0);
+        if (+r.comision > 0) P.conCom = (P.conCom || 0) + (+r.ventas || 0);   // ventas de los días que sí traen comisión
         const L = o.porLocal[r.local] = o.porLocal[r.local] || { local: { eur: 0, n: 0 }, uber: { eur: 0, n: 0 }, glovo: { eur: 0, n: 0 } };
         L[r.plataforma].eur += +r.ventas || 0; L[r.plataforma].n += +r.pedidos || 0;
       });

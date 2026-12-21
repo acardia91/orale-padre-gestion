@@ -18,6 +18,7 @@
     .replace(/\(.*?\)/g, '').replace(/^(burro|burrito)\s+/, '').replace(/\s+x\s*\d+$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const CANALES = ['uber', 'glovo'];
   const CACHE = {};
+  { window.OP.limpiarCanales = () => Object.keys(CACHE).forEach(k => delete CACHE[k]); }
 
   async function preciosCanal(ids, dias = 60) {
     const clave = ids.slice().sort().join(',') + '|' + dias;

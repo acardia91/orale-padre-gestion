@@ -125,10 +125,13 @@
     const difs = dias.map((d, i) => [d, tot[i] - (totA[i] || 0)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
     const nom = d => dia(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
     const sinDatos = dias.filter(d => !valor(serie[d], 'total', 'n')).length;
+    // Último día con algún canal sin volcar: se avisa, porque la bajada no es real.
+    const uv = ULT.serie[ULT.R.b] || {}, faltan = ['local', 'uber', 'glovo'].filter(c => !(uv[c] && uv[c].eur) && dias.filter(d => ULT.serie[d] && ULT.serie[d][c] && ULT.serie[d][c].eur).length > dias.length * .6).map(c => CANAL[c][0]);
     $('#ev-nota').innerHTML = tot.some(Boolean)
       ? `Mejor día: <b>${nom(dias[iMax])}</b> (${fmt(tot[iMax], metrica)}) · más flojo: <b>${nom(dias[iMin])}</b> (${fmt(tot[iMin], metrica)}). ` +
         (metrica !== 'tm' ? `Lo que más mueve la diferencia: ${difs.map(([d, v]) => `${nom(d)} <b class="${v >= 0 ? 'txt-bien' : 'txt-mal'}">${v >= 0 ? '+' : '−'}${fmt(Math.abs(v), metrica)}</b>`).join(' y ')}.` : '') +
-        (sinDatos ? ` <span class="txt-ojo">${sinDatos} ${sinDatos === 1 ? 'día' : 'días'} sin datos en el periodo actual.</span>` : '')
+        (sinDatos ? ` <span class="txt-ojo">${sinDatos} ${sinDatos === 1 ? 'día' : 'días'} sin datos en el periodo actual.</span>` : '') +
+        (faltan.length ? ` <span class="txt-ojo">Ojo: el último día aún no tiene ${faltan.join(' ni ')}; la caída puede ser sólo eso.</span>` : '')
       : 'Sin ventas en este periodo.';
   }
 

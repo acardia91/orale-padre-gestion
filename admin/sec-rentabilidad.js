@@ -68,7 +68,7 @@
     $('#rt-mes').hidden = tab !== 'cuenta'; if (!mes) mes = mesAnterior(); $('#rt-mes').value = mes;
     $('#rt-cuerpo').classList.add('cargando');
     try {
-      if (!AJ) { AJ = await api.ajustesDelivery().catch(() => ({})); AJ = { uber: { comision_pct: 30, envase_eur: 0.5 }, glovo: { comision_pct: 30, envase_eur: 0.5 }, coste_pct_sin_detalle: 30, ...(AJ || {}) }; }
+      { AJ = await api.ajustesDelivery().catch(() => ({})); AJ = { uber: { comision_pct: 30, envase_eur: 0.5 }, glovo: { comision_pct: 30, envase_eur: 0.5 }, coste_pct_sin_detalle: 30, ...(AJ || {}) }; }
       await docsCostes();
       if (tab === 'cuenta') await cuenta();
       else if (tab === 'precios') await precios();
@@ -91,10 +91,11 @@
     const T = { local: 0, uber: 0, glovo: 0, n: { local: 0, uber: 0, glovo: 0 }, coste: 0, conCoste: 0, uNeto: 0, uConNeto: 0, promosG: 0, anunciosG: 0, promosU: 0, anunciosU: 0, comG: 0, comGn: 0 };
     const carG = (AJ.glovo && AJ.glovo.sin_comision) || null;   // periodo con 0 % de comisión en Glovo (p. ej. dic–ene)
     const enCarG = f => carG && f >= carG.desde && f <= carG.hasta;
-    T.glovoCar = 0;
+    T.glovoCar = 0; T.glovoSinCom = 0;
     Object.entries(S).forEach(([f, o]) => { ['local', 'uber', 'glovo'].forEach(k => { T[k] += o[k].eur; T.n[k] += o[k].n; }); if (enCarG(f)) T.glovoCar += o.glovo.eur;
       T.coste += o.local.coste || 0; T.conCoste += o.local.conCoste || 0; T.uNeto += o.uber.neto || 0; T.uConNeto += o.uber.conNeto || 0;
-      T.promosG += o.glovo.promos || 0; T.anunciosG += o.glovo.anuncios || 0; T.promosU += o.uber.promos || 0; T.anunciosU += o.uber.anuncios || 0; if (o.glovo.comision) { T.comG += o.glovo.comision; } });
+      T.promosG += o.glovo.promos || 0; T.anunciosG += o.glovo.anuncios || 0; T.promosU += o.uber.promos || 0; T.anunciosU += o.uber.anuncios || 0; T.comG += o.glovo.comision || 0;
+      if (!enCarG(f)) T.glovoSinCom += Math.max(0, o.glovo.eur - (o.glovo.conCom || 0)); });   // días sin comisión volcada: se estima, no se cuenta como 0
     const sin = v => v / 1.1;
     const V = { local: sin(T.local), uber: sin(T.uber), glovo: sin(T.glovo) }; V.deliv = V.uber + V.glovo; V.total = V.local + V.deliv;
     const PCT = +AJ.coste_pct_sin_detalle || 30;
@@ -117,7 +118,7 @@
     const producto = hayCompras && compras ? compras : prodEst;
     const kProd = prodEst ? producto / prodEst : 1;   // si hay compras reales, se reparten en la misma proporción
     const comU = T.uConNeto ? sin(T.uConNeto - T.uNeto) + Math.max(0, V.uber - sin(T.uConNeto)) * AJ.uber.comision_pct / 100 : V.uber * AJ.uber.comision_pct / 100;
-    const comG = T.comG ? sin(T.comG) : Math.max(0, V.glovo - sin(T.glovoCar)) * AJ.glovo.comision_pct / 100;
+    const comG = sin(T.comG) + sin(T.glovoSinCom) * AJ.glovo.comision_pct / 100;
     const promosDel = (T.uConNeto ? 0 : sin(T.promosU)) + sin(T.promosG) + T.anunciosG + (T.uConNeto ? 0 : T.anunciosU);
     const envU = T.n.uber * 100 * (envaseEur != null ? envaseEur : (AJ.uber.envase_eur ?? 0.5)), envG = T.n.glovo * 100 * (envaseEur != null ? envaseEur : (AJ.glovo.envase_eur ?? 0.5));
     const envases = envU + envG;
@@ -368,7 +369,7 @@
     await Promise.all(ids().map(async id => {
       // Last App (San Luis, Remedios, Sevilla Este) trae productos por periodo; Tomares, sus tickets del TPV propio.
       const pr = await api.productosImportados(id, desde.toISOString(), hasta.toISOString()).catch(() => []);
-      const ts = pr.length ? [] : await api.ticketsEntre(id, desde.toISOString(), hasta.toISOString()).catch(() => []);
+      const ts = await api.ticketsEntre(id, desde.toISOString(), hasta.toISOString()).catch(() => []);
       pr.forEach(r => pon(r.producto, String(r.desde).slice(0, 7), +r.unidades, +r.importe, id));
       ts.forEach(t => { const m = new Date(t.fecha).toLocaleDateString('sv-SE').slice(0, 7); (t.lineas || []).forEach(l => pon(l.nombre, m, +l.cantidad, (+l.unitario) * (+l.cantidad), id)); });
     }));

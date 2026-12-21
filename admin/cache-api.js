@@ -9,6 +9,8 @@
 (function () {
   'use strict';
   const api = window.OP && window.OP.api; if (!api) return;
+  // Los mensajes de error comunes están escritos para el cliente que pide («…enviar el pedido… llámanos»): aquí se dice otra cosa.
+  const msg = window.OP.mensajeError; if (msg) window.OP.mensajeError = e => { const m = msg(e); return /enviar el pedido/i.test(m) ? 'No se ha podido completar. Comprueba la conexión y vuelve a intentarlo.' : m; };
   const LECTURAS = new Set(['carta', 'local', 'mesas', 'agotados', 'ticketsEntre', 'facturasEntre', 'deliveryEntre', 'deliveryMensual', 'informesDiarios',
     'resumenesDelivery', 'docs', 'costes', 'ajustesDelivery', 'costesEscandallo', 'escandallosDetalle', 'analisisDiario', 'pedidosEntre', 'cuentasEntre',
     'ventasImportadasEntre', 'productosImportados', 'promociones', 'staffDelLocal', 'usuariosEquipo', 'googleFichas', 'googleResenas', 'resenas',
@@ -67,8 +69,8 @@
         return p;
       };
     } else if (!NEUTRAS.has(m)) {
-      api[m] = function (...args) { C.clear(); vaciaP(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); return fn.apply(api, args); };
+      api[m] = function (...args) { C.clear(); vaciaP(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); if (window.OP.limpiarCanales) window.OP.limpiarCanales(); return fn.apply(api, args); };
     }
   });
-  window.OP.limpiarCache = () => { C.clear(); vaciaP(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); };
+  window.OP.limpiarCache = () => { C.clear(); vaciaP(); if (window.OP.limpiarSerie) window.OP.limpiarSerie(); if (window.OP.limpiarCanales) window.OP.limpiarCanales(); };
 })();

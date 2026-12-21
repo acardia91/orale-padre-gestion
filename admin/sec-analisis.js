@@ -38,7 +38,7 @@
     $('#an-mes').hidden = vista !== 'dias'; $('#an-mes').value = mes;
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL];
     const [d, h] = rango(); const hIncl = new Date(h.getTime() - 86400000);
-    $('#an-cuerpo').classList.add('an-cargando');
+    costePorNombre = null; $('#an-cuerpo').classList.add('an-cargando');
     try {
       const aj = await api.ajustesDelivery().catch(() => ({}));
       if (aj && +aj.coste_pct_sin_detalle > 0) PCT = +aj.coste_pct_sin_detalle;
@@ -47,7 +47,7 @@
       const [porLocal, deliv] = await Promise.all([
         Promise.all(ids.map(async id => ({ id, dias: await api.analisisDiario(id, iso(d), iso(h)),
           prods: api.productosImportados ? await api.productosImportados(id, d.toISOString(), h.toISOString()).catch(() => []) : [] }))),
-        api.deliveryEntre(iso(d), iso(hIncl)).catch(() => []),
+        api.deliveryEntre(iso(d), iso(hIncl)),
       ]);
       B = calcula(porLocal, deliv.filter(r => ids.includes(r.local)), d, h);
     } catch (ex) { console.error(ex); $('#an-error').textContent = mensajeError(ex); $('#an-error').hidden = false; B = []; }

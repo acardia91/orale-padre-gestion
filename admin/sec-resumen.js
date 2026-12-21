@@ -111,10 +111,12 @@
       : '<tbody><tr><td class="nota">Sin ventas en este periodo.</td></tr></tbody>';
   }
 
+  let verTodas = false;   // al entrar se ven las 40 últimas: con un mes entero la página medía 20 pantallas
   function pintaFacturas() {
     const filas = tickets.slice().reverse(); const varios = LOCAL === '*';
+    const tope = verTodas ? 300 : 40;
     $('#r-facturas').innerHTML = filas.length ? `<thead><tr><th>Número</th>${varios ? '<th>Local</th>' : ''}<th>Fecha</th><th>Origen</th><th>Pago</th><th>Promo</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th><th></th></tr></thead><tbody>` +
-      filas.slice(0, 300).map(t => {
+      filas.slice(0, tope).map(t => {
         const base = t.desglose_iva.reduce((s, d) => s + d.base, 0), cuota = t.desglose_iva.reduce((s, d) => s + d.cuota, 0);
         const imp = !propio(t);
         return `<tr${imp ? '' : ` data-fila="${t.id}" class="r-fila" title="Pulsa para ver qué pidieron"`}><td><b>${imp ? esc(t.numero) : esc(t.serie) + '-' + String(t.numero).padStart(6, '0')}</b>${imp ? '<small>Cuenta Last App</small>' : ''}</td>
@@ -123,7 +125,7 @@
           <td>${t.promocion ? `<span class="tag">${esc(t.promocion.codigo)}</span>${t.promocion.nota ? `<small>${esc(t.promocion.nota)}</small>` : ''}` : ''}${t.descuento ? `<small>−${euros(t.descuento)}</small>` : ''}</td>
           <td class="num">${euros(base)}${imp ? '<small>estimada</small>' : ''}</td><td class="num">${euros(cuota)}</td><td class="num"><b>${euros(t.total)}</b></td>
           <td>${imp ? '' : `<button class="b b-mini" type="button" data-ver="${t.id}">Ticket</button>`}</td></tr>`;
-      }).join('') + '</tbody>' + (filas.length > 300 ? `<tfoot><tr><td colspan="10" class="nota">Mostrando 300 de ${filas.length}. El CSV lleva todas las propias.</td></tr></tfoot>` : '')
+      }).join('') + '</tbody>' + (filas.length > tope ? `<tfoot><tr><td colspan="10" class="nota">Mostrando ${tope} de ${filas.length}. El CSV lleva todas las propias. ${verTodas ? '' : '<button class="b b-mini" type="button" data-vermas>Ver más</button>'}</td></tr></tfoot>` : '')
       : '<tbody><tr><td class="nota">No hay ventas en este periodo.</td></tr></tbody>';
   }
 
@@ -182,6 +184,7 @@
       finally { b.disabled = false; b.textContent = txt; }
     };
     $('#r-facturas').addEventListener('click', e => {
+      if (e.target.closest('[data-vermas]')) { verTodas = true; pintaFacturas(); return; }
       const b = e.target.closest('[data-ver]'); if (b) { OP.imprimir(OP.ticketFactura(tickets.find(t => t.id === b.dataset.ver))); return; }
       // Pulsar la fila: se despliega debajo lo que pidieron (y se pliega al volver a pulsar).
       const tr = e.target.closest('tr[data-fila]'); if (!tr) return;

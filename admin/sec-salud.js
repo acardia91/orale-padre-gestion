@@ -22,12 +22,15 @@
     const finA = new Date(ini); finA.setDate(finA.getDate() - 1); const iniA = new Date(finA); iniA.setDate(iniA.getDate() - 27);
     el.classList.add('cargando');
     try {
-      const [S, A, rows, docs] = await Promise.all([
+      const [S, A, rows, docs, aj] = await Promise.all([
         window.OP.serieDiaria(ids, f(ini), f(fin)), window.OP.serieDiaria(ids, f(iniA), f(finA)),
         api.deliveryEntre(f(ini), f(fin)).catch(() => []),
-        Promise.all(ids.map(id => api.docs(id, 'costes').then(d => d[0]).catch(() => null)))]);
+        Promise.all(ids.map(id => api.docs(id, 'costes').then(d => d[0]).catch(() => null))), api.ajustesDelivery().catch(() => null)]);
+      const pctG = aj && aj.glovo && aj.glovo.comision_pct != null ? +aj.glovo.comision_pct : 30, pctU = aj && aj.uber && aj.uber.comision_pct != null ? +aj.uber.comision_pct : 30, car = aj && aj.glovo && aj.glovo.sin_comision;
+      // Glovo: la comisión volcada + la estimada de los días que no la traen (salvo el periodo sin comisión)
+      const comGlovo = Object.entries(S).reduce((s, [d, o]) => s + (o.glovo.comision || 0) + (car && d >= car.desde && d <= car.hasta ? 0 : Math.max(0, o.glovo.eur - (o.glovo.conCom || 0)) * pctG / 100), 0);
       const suma = X => Object.values(X).reduce((t, o) => { ['local', 'uber', 'glovo'].forEach(c => { t[c].eur += o[c].eur || 0; t[c].n += o[c].n || 0;
-          ['coste', 'conCoste', 'promos', 'anuncios', 'conNeto', 'neto', 'comision'].forEach(k => { if (o[c][k] != null) t[c][k] = (t[c][k] || 0) + o[c][k]; }); }); return t; },
+          ['coste', 'conCoste', 'tpv', 'promos', 'anuncios', 'conNeto', 'neto', 'comision'].forEach(k => { if (o[c][k] != null) t[c][k] = (t[c][k] || 0) + o[c][k]; }); }); return t; },
         { local: { eur: 0, n: 0 }, uber: { eur: 0, n: 0 }, glovo: { eur: 0, n: 0 } });
       const T = suma(S), P = suma(A);
       const tot = x => x.local.eur + x.uber.eur + x.glovo.eur, ped = x => x.local.n + x.uber.n + x.glovo.n;
@@ -39,10 +42,10 @@
       // 3. Food cost real (productos con escandallo, sin IVA)
       if (T.local.conCoste) { const fc = T.local.coste * 100 / (T.local.conCoste / 1.1); V.push(['fc', 'Food cost', `${p1(fc)} %`, tramo(fc, 28, 40), 2.5, 'Coste de materia prima sobre venta sin IVA (sala, productos con escandallo)', '28–32 %', '#escandallos']); }
       // 4. Cobertura de escandallos
-      if (T.local.eur) { const c = Math.min(100, (T.local.conCoste || 0) * 100 / T.local.eur); V.push(['cob', 'Ventas con escandallo', `${Math.round(c)} %`, tramo(c, 90, 40), 1, 'Parte de lo vendido en sala cuyo coste se conoce', 'Más del 90 %', '#escandallos']); }
+      if (T.local.tpv) { const c = Math.min(100, (T.local.conCoste || 0) * 100 / T.local.tpv); V.push(['cob', 'Ventas con escandallo', `${Math.round(c)} %`, tramo(c, 90, 40), 1, 'Parte de lo vendido en el TPV y la web cuyo coste se conoce (Last App no trae el detalle)', 'Más del 90 %', '#escandallos']); }
       // 5. Coste total del delivery: comisión + promos + anuncios sobre lo vendido
       const del = T.uber.eur + T.glovo.eur;
-      if (del) { const com = (T.uber.conNeto ? (T.uber.conNeto - T.uber.neto) * T.uber.eur / T.uber.conNeto : T.uber.eur * 0.3) + (T.glovo.comision != null ? T.glovo.comision : T.glovo.eur * 0.3);
+      if (del) { const com = (T.uber.conNeto ? (T.uber.conNeto - T.uber.neto) * T.uber.eur / T.uber.conNeto : T.uber.eur * pctU / 100) + comGlovo;
         const otros = (T.glovo.promos || 0) + (T.glovo.anuncios || 0) + (T.uber.anuncios || 0);
         const pc = (com + otros) * 100 / del; V.push(['coste_del', 'Coste del delivery', `${p1(pc)} %`, tramo(pc, 30, 45), 2, 'Comisión + promos + anuncios sobre lo vendido en Uber y Glovo', 'Menos del 33 %', '#delivery']);
         const pr = ((T.uber.promos || 0) + (T.glovo.promos || 0) + (T.uber.anuncios || 0) + (T.glovo.anuncios || 0)) * 100 / del;

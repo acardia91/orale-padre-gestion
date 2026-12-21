@@ -30,7 +30,45 @@
     return [d, h];
   }
 
+  // Periodo con el que se compara: el mismo tramo de antes. Un día, con el mismo día de la semana pasada; los meses, con los mismos días.
+  function anterior(d, h) {
+    const ayerFin = new Date(); ayerFin.setHours(0, 0, 0, 0); const corte = h > new Date() ? new Date() : h;   // lo que ya ha pasado
+    const mueve = x => { const y = new Date(x);
+      if (rango === 'mes' || rango === 'mesant' || rango === 'trim') { const n = rango === 'trim' ? 3 : 1, dia = y.getDate(); y.setDate(1); y.setMonth(y.getMonth() - n); y.setDate(Math.min(dia, new Date(y.getFullYear(), y.getMonth() + 1, 0).getDate())); }
+      else y.setDate(y.getDate() - (rango === 'hoy' || rango === 'ayer' ? 7 : Math.max(1, Math.round((h - d) / 86400000)))); return y; };
+    const pd = mueve(d); let ph = rango === 'mesant' ? new Date(d) : mueve(corte);
+    const texto = { hoy: 'hace una semana a esta hora', ayer: 'el mismo día de la semana pasada', 7: 'los 7 días anteriores', mes: 'los mismos días del mes pasado', mesant: 'el mes anterior', trim: 'el mismo tramo del trimestre pasado', pers: 'el periodo anterior' }[rango];
+    return { pd, ph, conHoy: corte < h, texto };
+  }
+  let turno = 0;
+  // Comparación de las tarjetas: se pide después de pintar, para no retrasar lo principal.
+  async function comparar(ids, d, h, delivery, act) {
+    const n = turno; const { pd, ph, conHoy, texto } = anterior(d, h);
+    // El delivery de hoy no llega hasta mañana: tampoco se cuenta el día equivalente de antes.
+    const finDel = new Date(ph); if (conHoy || ph.getHours() + ph.getMinutes() === 0) finDel.setDate(finDel.getDate() - 1);
+    try {
+      const [loc, del] = await Promise.all([
+        Promise.all(ids.map(async id => { const [ts, im] = await Promise.all([api.ticketsEntre(id, pd.toISOString(), ph.toISOString()), api.ventasImportadasEntre ? api.ventasImportadasEntre(id, pd.toISOString(), ph.toISOString()) : []]); return [...ts, ...im.filter(v => v.estado === 'pagada')]; })),
+        finDel >= pd ? api.deliveryEntre(iso(pd), iso(finDel)) : []]);
+      if (n !== turno) return;
+      const L = loc.flat(), dd = del.filter(r => ids.includes(r.local)); const s = (a, k) => a.reduce((x, y) => x + (+y[k] || 0), 0);
+      const vL = s(L, 'total'), p = pl => s(dd.filter(r => r.plataforma === pl), 'ventas');
+      // Si falta por volcar un canal que antes sí tenía ventas, no se compara (saldría una caída que no existe).
+      const falta = pl => !delivery.some(r => r.plataforma === pl) && p(pl) > 0;
+      const chip = (id, a, b) => { const el = document.querySelector(`[data-comp="${id}"]`); if (!el || !b) return; const x = (a - b) * 100 / b; const c = x > .5 ? 'sube' : x < -.5 ? 'baja' : 'igual';
+        el.innerHTML = `<em class="ev-d ${c}" title="${euros2(id, b)} ${texto}">${c === 'sube' ? '▲' : c === 'baja' ? '▼' : '='} ${Math.abs(x).toFixed(Math.abs(x) < 10 ? 1 : 0).replace('.', ',')} %</em>`; };
+      const euros2 = (id, v) => id === 'tickets' ? v + ' tickets' : euros(Math.round(v));
+      const sinDel = !conHoyDia(d, h) && (falta('uber') || falta('glovo'));
+      if (!sinDel) chip('total', act.total, vL + p('uber') + p('glovo'));
+      chip('local', act.ventas, vL); chip('tickets', act.tickets, L.length); if (act.tickets && L.length) chip('tm', act.ventas / act.tickets, vL / L.length);
+      if (!falta('uber')) chip('uber', act.uber, p('uber')); if (!falta('glovo')) chip('glovo', act.glovo, p('glovo'));
+      $('#pn-comp').textContent = 'Los porcentajes comparan con ' + texto + (sinDel ? '. Falta por volcar delivery de este periodo: el total no se compara.' : '.');
+    } catch (e) { if (n === turno) $('#pn-comp').textContent = ''; }
+  }
+  const conHoyDia = (d, h) => h - d <= 90000000 && h > new Date();
+
   async function cargar() {
+    const n = ++turno;
     document.querySelectorAll('[data-prng]').forEach(b => b.classList.toggle('b-ok', b.dataset.prng === rango));
     const [d, h] = calcRango(rango); const ult = new Date(h); ult.setDate(ult.getDate() - 1);
     const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -46,17 +84,19 @@
       [datos, delivery, resumenes] = await Promise.all([
         Promise.all(ids.map(async id => {
           const [ts, costes, imp, carta] = await Promise.all([api.ticketsEntre(id, di, hi), api.costes(id).catch(() => ({})),
-            api.ventasImportadasEntre ? api.ventasImportadasEntre(id, di, hi).catch(() => []) : [], api.carta(id).catch(() => ({}))]);
+            api.ventasImportadasEntre ? api.ventasImportadasEntre(id, di, hi) : [], api.carta(id).catch(() => ({}))]);
           return { id, ts, costes, carta, imp: imp.filter(v => v.estado === 'pagada') };
         })),
-        api.deliveryEntre(iso(d), iso(ult)).catch(() => []),
+        api.deliveryEntre(iso(d), iso(ult)),
         // El agente vuelca el día anterior: se enseña siempre su último resumen (hasta 10 días atrás).
         api.resumenesDelivery(iso(new Date(ult.getTime() - 10 * 86400000)), iso(new Date())).catch(() => []),
       ]);
-    } catch (ex) { $('#pn-kpis').innerHTML = `<p class="aviso">${esc(OP.mensajeError(ex))}</p>`; return; }
+    } catch (ex) { if (n !== turno) return; $('#pn-kpis').innerHTML = `<p class="aviso">${esc(OP.mensajeError(ex))}</p>`; $('#pn-canales').innerHTML = ''; return; }
+    if (n !== turno) return;   // se ha pulsado otro periodo mientras cargaba
     // Delivery: si se mira un local, sólo el suyo.
-    if (LOCAL !== '*') { delivery = delivery.filter(r => r.local === LOCAL); resumenes = resumenes.filter(r => r.local === LOCAL || r.local === 'general'); }
-    pinta(datos, delivery, resumenes, d, h);
+    delivery = delivery.filter(r => ids.includes(r.local)); resumenes = resumenes.filter(r => ids.includes(r.local) || r.local === 'general');
+    $('#pn-comp').textContent = '';
+    comparar(ids, d, h, delivery, pinta(datos, delivery, resumenes, d, h));
   }
 
   function pinta(datos, delivery, resumenes, d, h) {
@@ -86,9 +126,13 @@
         gasto += costeTicket; L.gasto += costeTicket; if (todoConCoste) baseConCoste += b;
       });
       importadas.forEach(v => { imp += v.total; L.imp += v.total; L.ventas += v.total; ventas += v.total; tickets++; L.tickets++; sala += v.total; L.sala += v.total;
+        // Last App no trae productos: su coste se estima con el % de ajustes, para que margen y ventas hablen de lo mismo.
+        const bi = v.base != null ? +v.base : Math.round(v.total / 1.1), gi = Math.round(bi * PCT_SIN / 100);
+        base += bi; L.base += bi; gasto += gi; L.gasto += gi; estimado += gi; sinCoste += v.total;
         const mt = v.metodo || 'sin_detalle'; metodos[mt] = (metodos[mt] || 0) + v.total;
         const k = clave(v.fecha); const o = (unDia ? porHora : porDia); o[k] = o[k] || { propio: 0, delivery: 0 }; o[k].propio += v.total; });
     });
+    const sinNeto = new Set(delivery.filter(r => r.plataforma === 'uber' && r.neto == null).map(r => r.fecha)).size;
     let dVentas = 0, dNeto = 0, dPedidos = 0, dBase = 0, dGasto = 0;
     // Coste por nombre de cada local (para casar los productos de Uber y Glovo con la carta).
     const costesNom = {}; datos.forEach(({ id, costes, carta }) => { const m = costesNom[id] = new Map(); ((carta || {}).productos || []).forEach(p => { const c = costes[p.id]; if (c && c.coste != null && !m.has(clavePr(p.nombre))) m.set(clavePr(p.nombre), c.coste); }); });
@@ -113,32 +157,31 @@
       gasto += gD; base += bD; L.gasto += gD; L.base += bD; dBase += bD; dGasto += gD;
     });
     const total = ventas + dVentas;
-    const fc = pct(gasto, base);   // % sobre ventas sin IVA de sala, web y delivery (Last App sin detalle no entra)
+    const fc = pct(gasto, base);   // % sobre ventas sin IVA de todos los canales (Last App, estimado)
     const margen = base - gasto;
     const cobertura = base ? Math.round((1 - sinCoste / Math.max(1, ventas - imp)) * 100) : 100;
     const nivel = fc === 0 ? '' : fc <= 30 ? 'bien' : fc <= 33 ? 'ojo' : 'mal';   // mismas referencias que Análisis y Recomendaciones
 
     // ── KPIs ──
     // Cada tarjeta lleva a su análisis (Ventas → Análisis, Gasto → Gasto en producto, Margen → Rentabilidad…)
-    const IR = { 'Ventas totales': ['#analisis', 'Ver el análisis de ventas'], 'Gasto en producto': ['#gasto', 'Ver a dónde va el gasto en producto'], 'Margen bruto': ['#rentabilidad', 'Ver la cuenta de resultados'], 'Tickets': ['#resumen', 'Ver ventas y facturas'], 'Delivery': ['#delivery', 'Ver Uber y Glovo'] };
-    const k = (cls, t, v, s, extra = '') => { const ir = IR[t]; return `<${ir ? `a href="${ir[0]}" title="${ir[1]}"` : 'div'} class="pk ${cls}${ir ? ' pk-ir' : ''}"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}${extra}${ir ? '<i class="pk-flecha" aria-hidden="true">→</i>' : ''}</${ir ? 'a' : 'div'}>`; };
+    const IR = { 'Ventas totales': ['#analisis', 'Ver el análisis de ventas'], 'Gasto en producto': ['#gasto', 'Ver a dónde va el gasto en producto'], 'Margen bruto': ['#rentabilidad', 'Ver la cuenta de resultados'], 'Ticket medio del local': ['#resumen', 'Ver ventas y facturas'], 'Delivery': ['#delivery', 'Ver Uber y Glovo'] };
+    const COMP = { 'Ventas totales': 'total', 'Ticket medio del local': 'tm' };
+    const k = (cls, t, v, s, extra = '') => { const ir = IR[t]; return `<${ir ? `a href="${ir[0]}" title="${ir[1]}"` : 'div'} class="pk ${cls}${ir ? ' pk-ir' : ''}"><small>${t}</small><b>${v}</b>${COMP[t] ? `<u class="pk-comp" data-comp="${COMP[t]}"></u>` : ''}${s ? `<span>${s}</span>` : ''}${extra}${ir ? '<i class="pk-flecha" aria-hidden="true">→</i>' : ''}</${ir ? 'a' : 'div'}>`; };
     $('#pn-kpis').innerHTML =
-      k('pk-hero', 'Ventas totales', eurK(total), `Local ${euros(ventas)} · Uber ${euros(dPlat.uber.ventas)} · Glovo ${euros(dPlat.glovo.ventas)}`,
+      k('pk-hero', 'Ventas totales', eurK(total), `${tickets + dPedidos} tickets y pedidos`,
         total ? `<div class="pk-barra"><i style="width:${pct(ventas, total)}%"></i><i class="u" style="width:${pct(dPlat.uber.ventas, total)}%"></i><i class="g" style="width:${pct(dPlat.glovo.ventas, total)}%"></i></div>` : '') +
       k('pk-coste ' + nivel, 'Gasto en producto', euros(gasto), base ? `<em>${String(fc).replace('.', ',')} %</em> de lo vendido sin IVA${dBase ? ` (delivery ${String(pct(dGasto, dBase)).replace('.', ',')} %)` : ''}${estimado ? ` · ${euros(estimado)} estimado al ${PCT_SIN} %` : ''}` : 'Sin ventas con detalle de productos',
         base ? `<div class="pk-medidor"><i style="width:${Math.min(100, fc * 2)}%"></i><u style="left:60%" title="30 %"></u></div>` : '') +
       k('', 'Margen bruto', euros(margen), base ? `${String(pct(margen, base)).replace('.', ',')} % sobre ventas sin IVA` : '') +
-      k('', 'Tickets', tickets, tickets ? `Ticket medio ${euros(Math.round(ventas / tickets))}` : '') +
-      k('', 'Delivery', dPedidos + ' pedidos', delivery.length ? `Uber ${euros(dPlat.uber.ventas)} · Glovo ${euros(dPlat.glovo.ventas)}${dNeto ? ` · os queda en Uber ${euros(dNeto)}` : ''}` : 'Aún sin datos del agente');
+      k('', 'Ticket medio del local', tickets ? euros(Math.round(ventas / tickets)) : '—', tickets ? `${tickets} tickets en sala y web` : 'Sin tickets todavía');
 
     // ── Por canal: local (sala + web/recogida), Uber y Glovo ──
-    const canal = (cls, t, v, n, s) => `<div class="pc ${cls}"><small><i></i>${t}</small><b>${euros(v)}</b><span>${s}</span>${total ? `<em>${Math.round(v * 100 / total)} % del total</em>` : ''}</div>`;
+    const canal = (cls, t, v, n, s) => `<div class="pc ${cls}"><small><i></i>${t}</small><b>${euros(v)}</b><u class="pk-comp" data-comp="${cls.slice(3)}"></u><span>${s}</span>${total ? `<em>${Math.round(v * 100 / total)} % del total</em>` : ''}</div>`;
     const tm = (v, n) => n ? ` · ticket medio ${euros(Math.round(v / n))}` : '';
     $('#pn-canales').innerHTML =
       canal('pc-local', 'Local', ventas, tickets, `Sala ${euros(sala)} · Web/recogida ${euros(web)}${tm(ventas, tickets)}`) +
-      canal('pc-uber', 'Uber Eats', dPlat.uber.ventas, dPlat.uber.pedidos, delivery.length ? `${dPlat.uber.pedidos} pedidos${tm(dPlat.uber.ventas, dPlat.uber.pedidos)}` : 'Aún sin datos del agente') +
-      canal('pc-glovo', 'Glovo', dPlat.glovo.ventas, dPlat.glovo.pedidos, delivery.length ? `${dPlat.glovo.pedidos} pedidos${tm(dPlat.glovo.ventas, dPlat.glovo.pedidos)}` : 'Aún sin datos del agente') +
-      `<div class="pc pc-total"><small>Total</small><b>${euros(total)}</b><span>${tickets + dPedidos} tickets y pedidos${tm(total, tickets + dPedidos)}</span></div>`;
+      canal('pc-uber', 'Uber Eats', dPlat.uber.ventas, dPlat.uber.pedidos, delivery.length ? `${dPlat.uber.pedidos} pedidos${tm(dPlat.uber.ventas, dPlat.uber.pedidos)}${dNeto ? ` · os quedan ${euros(dNeto)}${sinNeto ? ` (faltan ${sinNeto} días por cerrar)` : ''}` : ''}` : 'Aún sin datos del agente') +
+      canal('pc-glovo', 'Glovo', dPlat.glovo.ventas, dPlat.glovo.pedidos, delivery.length ? `${dPlat.glovo.pedidos} pedidos${tm(dPlat.glovo.ventas, dPlat.glovo.pedidos)}` : 'Aún sin datos del agente') ;
 
     // ── Gráfico ──
     const serie = unDia ? porHora : porDia;
@@ -146,7 +189,8 @@
     if (unDia) { const hs = claves.map(Number); const ini = Math.min(12, ...hs), fin = Math.max(23, ...hs); claves = []; for (let i = ini; i <= fin; i++) claves.push(String(i).padStart(2, '0')); }
     else { claves = []; for (let x = new Date(d); x < h; x.setDate(x.getDate() + 1)) claves.push(iso(x)); }
     const max = Math.max(1, ...claves.map(c => (serie[c] || {}).propio + ((serie[c] || {}).delivery || 0) || 0));
-    $('#pn-graf-tit').textContent = unDia ? 'Ventas por hora' : 'Ventas por día';
+    $('#pn-graf-tit').textContent = unDia ? 'Ventas por hora (sala y web)' : 'Ventas por día';
+    const ley = document.querySelector('#pn-graf-tit + .ley-mini'); if (ley) ley.hidden = unDia;   // por hora sólo hay sala y web
     $('#pn-graf').innerHTML = claves.map(c => { const v = serie[c] || { propio: 0, delivery: 0 }; const t = v.propio + (v.delivery || 0);
       const et = unDia ? c + 'h' : new Date(c + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: claves.length > 10 ? undefined : 'short' });
       return `<div class="gb" title="${et}: ${euros(t)}"><div class="gb-col"><i class="d" style="height:${(v.delivery || 0) * 100 / max}%"></i><i style="height:${v.propio * 100 / max}%"></i></div><small>${et}</small>${t ? `<em>${eurK(t)}</em>` : ''}</div>`; }).join('')
@@ -169,6 +213,7 @@
     // ── Por local ──
     const locs = Object.entries(porLocal).filter(([, L]) => L.ventas || L.delivery).sort((a, b) => (b[1].ventas + b[1].delivery) - (a[1].ventas + a[1].delivery));
     const maxL = Math.max(1, ...locs.map(([, L]) => L.ventas + L.delivery));
+    $('#pn-porlocal').hidden = LOCAL !== '*';   // con un solo local repetía las tarjetas de arriba
     $('#pn-locales').innerHTML = locs.map(([id, L]) => { const f = pct(L.gasto, L.base); const nv = !L.base ? '' : f <= 30 ? 'bien' : f <= 33 ? 'ojo' : 'mal';
       return `<div class="pl"><div class="pl-cab"><b>${esc(nombreLocal(id))}</b><span>${euros(L.ventas + L.delivery)}</span></div>
         <div class="pl-barra"><i style="width:${L.ventas * 100 / maxL}%"></i><i class="u" style="width:${L.uber * 100 / maxL}%"></i><i class="g" style="width:${L.glovo * 100 / maxL}%"></i></div>
@@ -184,16 +229,16 @@
     const top = [...prods.values()].sort((a, b) => b.ventas - a.ventas).slice(0, 10);
     const maxP = Math.max(1, ...top.map(p => p.ventas));
     $('#pn-top').innerHTML = top.length ? `<thead><tr><th>Producto</th><th class="num">Uds.</th><th class="num">Ventas</th><th class="num">Coste</th><th class="num">Margen</th><th style="width:28%"></th></tr></thead><tbody>` +
-      top.map(p => { const m = p.ventas - p.gasto; const mp = pct(m, p.ventas);
-        return `<tr><td><b>${esc(p.nombre)}</b>${[...(p.canales || [])].map(c => ` <span class="tag ${c === 'uber' ? 'uber' : c === 'glovo' ? 'glovo' : 'gris'}">${({ sala: 'Sala', web: 'Web', uber: 'Uber', glovo: 'Glovo' })[c] || c}</span>`).join('')}${p.conCoste ? '' : ' <span class="tag gris">sin escandallo</span>'}</td><td class="num">${p.uds}</td><td class="num">${euros(p.ventas)}</td>
+      top.map(p => { const vs = p.ventas / 1.1, mp = pct(vs - p.gasto, vs);   // sin IVA, como en Informes
+        return `<tr><td><b>${esc(p.nombre)}</b><small class="pn-tags">${[...(p.canales || [])].map(c => ` <span class="tag ${c === 'uber' ? 'uber' : c === 'glovo' ? 'glovo' : 'gris'}">${({ sala: 'Sala', web: 'Web', uber: 'Uber', glovo: 'Glovo' })[c] || c}</span>`).join('')}${p.conCoste ? '' : ' <span class="tag gris">sin escandallo</span>'}</small></td><td class="num">${p.uds}</td><td class="num">${euros(p.ventas)}</td>
           <td class="num">${p.conCoste ? '' : '≈ '}${euros(p.gasto)}</td><td class="num">${p.conCoste ? `<span class="tag ${mp >= 70 ? 'verde' : mp >= 62 ? '' : 'rojo'}">${String(mp).replace('.', ',')} %</span>` : `<span class="tag gris">≈ ${String(mp).replace('.', ',')} %</span>`}</td>
           <td><div class="mini-barra"><i style="width:${p.ventas * 100 / maxP}%"></i></div></td></tr>`; }).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Todavía no hay productos vendidos en este periodo.</td></tr></tbody>';
     // ── Destacados: lo más interesante del periodo, de un vistazo ──
     { const D = []; const d = (ico, t, v, sub, cls = '', ir = '') => D.push(`<${ir ? `a href="${ir}"` : 'div'} class="pd ${cls}"><span>${ico}</span><div><small>${t}</small><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div></${ir ? 'a' : 'div'}>`);
       if (top[0]) d('⭐', 'Producto estrella', esc(top[0].nombre), `${Math.round(top[0].uds)} uds · ${euros(top[0].ventas)}`, '', '#marketing');
-      const mg = [...prods.values()].filter(p => p.conCoste && p.uds >= 3).sort((a, b) => (b.ventas - b.gasto) - (a.ventas - a.gasto))[0];
-      if (mg && (!top[0] || mg.nombre !== top[0].nombre)) d('💎', 'El que más margen deja', esc(mg.nombre), `${euros(mg.ventas - mg.gasto)} de margen`, '', '#gasto');
+      const mg = [...prods.values()].filter(p => p.conCoste && p.uds >= 3).sort((a, b) => (b.ventas / 1.1 - b.gasto) - (a.ventas / 1.1 - a.gasto))[0];
+      if (mg && (!top[0] || mg.nombre !== top[0].nombre)) d('💎', 'El que más margen deja', esc(mg.nombre), `${euros(Math.round(mg.ventas / 1.1 - mg.gasto))} de margen sin IVA`, '', '#gasto');
       if (locs.length > 1) d('🏆', 'Local que más vende', esc(nombreLocal(locs[0][0])), euros(locs[0][1].ventas + locs[0][1].delivery));
       if (!unDia && claves.length > 2) { const m = claves.map(c => [c, (serie[c] || {}).propio + ((serie[c] || {}).delivery || 0)]).sort((a, b) => b[1] - a[1])[0];
         if (m && m[1]) d('📅', 'Mejor día', new Date(m[0] + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }), euros(m[1])); }
@@ -201,7 +246,7 @@
       if (base) d(fc > 33 ? '⚠️' : '✅', 'Food cost', String(fc).replace('.', ',') + ' %', fc > 33 ? 'Por encima de lo sano: revisa Gasto en producto' : fc > 30 ? 'Vigílalo: objetivo 30 %' : 'En buen nivel', fc > 33 ? 'mal' : fc > 30 ? 'ojo' : 'bien', '#gasto');
       $('#pn-dest').innerHTML = D.length ? `<h2 class="pd-tit">✨ Lo destacado</h2><div class="pds">${D.join('')}</div>` : ''; }
     $('#pn-sincoste').hidden = !sinCoste;
-    $('#pn-sincoste').innerHTML = `Hay <b>${euros(sinCoste)}</b> vendidos en productos sin escandallo (bebidas, combos, productos nuevos…). Su coste se <b>estima al ${PCT_SIN} %</b> de la venta sin IVA (${euros(estimado)}); se cambia en Delivery → Ajustes. Para que sea exacto, pon el coste en <a href="#carta">Carta y productos</a>.`;
+    $('#pn-sincoste').innerHTML = `Hay <b>${euros(sinCoste)}</b> vendidos sin escandallo (bebidas, combos, productos nuevos${imp ? ' y las ventas de Last App, que llegan sin detalle' : ''}). Su coste se <b>estima al ${PCT_SIN} %</b> de la venta sin IVA (${euros(estimado)}); se cambia en Delivery → Ajustes. Para que sea exacto, pon el coste en <a href="#carta">Carta y productos</a>.`;
 
     // ── Delivery: resumen del agente ──
     const ultimo = resumenes[0] ? resumenes[0].fecha : null;
@@ -210,6 +255,7 @@
       delDia.map(r => `<div class="ag"><b>${r.local === 'general' ? 'General' : esc(nombreLocal(r.local))}</b><p>${esc(r.texto)}</p>
         ${(r.alertas || []).map(a => `<span class="tag ${a.nivel === 'alta' ? 'rojo' : a.nivel === 'media' ? '' : 'gris'}">${esc(a.texto)}</span>`).join('')}</div>`).join('')
       : '<p class="nota">Cuando el agente de delivery vuelque el día, aquí verás su resumen: cómo ha ido en Uber y Glovo, por local y en general.</p>';
+    return { total, ventas, tickets, uber: dPlat.uber.ventas, glovo: dPlat.glovo.ventas };
   }
 
   document.querySelectorAll('[data-prng]').forEach(b => b.onclick = () => { rango = b.dataset.prng; $('#pn-pers').hidden = rango !== 'pers';

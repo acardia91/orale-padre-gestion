@@ -58,12 +58,15 @@
     const L = [];
     const pon = (local, canal, nombre, uds, imp) => { if (!uds || !imp || /^(a nombre|varios|descuento|propina|parte \d)/i.test(nombre)) return; L.push({ local, canal, nombre, uds, imp, fi: ficha(local, nombre) }); };
     await Promise.all(ids().map(async id => {
-      const pr = await api.productosImportados(id, d.toISOString(), h.toISOString()).catch(() => []);
+      const pr = await api.productosImportados(id, d.toISOString(), h.toISOString());
       pr.forEach(r => { const a = new Date(r.desde + 'T00:00'), b = new Date(r.hasta + 'T00:00'); const tot = Math.max(1, (b - a) / 86400000); const fr = Math.max(0, (Math.min(b, h) - Math.max(a, d)) / 86400000) / tot; if (fr > 0) pon(id, 'local', r.producto, r.unidades * fr, r.importe * fr); });
-      if (!pr.length) (await api.ticketsEntre(id, d.toISOString(), h.toISOString()).catch(() => [])).filter(t => !t.anulado).forEach(t => (t.lineas || []).forEach(l => pon(id, 'local', l.nombre, +l.cantidad, +l.unitario * +l.cantidad)));
+      (await api.ticketsEntre(id, d.toISOString(), h.toISOString())).filter(t => !t.anulado).forEach(t => (t.lineas || []).forEach(l => pon(id, 'local', l.nombre, +l.cantidad, +l.unitario * +l.cantidad)));
     }));
-    const dr = (await api.deliveryEntre(f(d), f(new Date(h.getTime() - 86400000))).catch(() => [])).filter(r => ids().includes(r.local));
+    const dr = (await api.deliveryEntre(f(d), f(new Date(h.getTime() - 86400000)))).filter(r => ids().includes(r.local));
     dr.forEach(r => ((r.detalle && r.detalle.productos) || []).forEach(x => pon(r.local, r.plataforma, x.nombre || x.producto, +(x.uds || x.unidades || 0), Math.round((+x.ventas_eur || 0) * 100))));
+    // Lo vendido en Uber y Glovo sin lista de productos también gasta producto: se estima (como en el Panel).
+    dr.forEach(r => { const con = ((r.detalle && r.detalle.productos) || []).reduce((s, x) => s + Math.round((+x.ventas_eur || 0) * 100), 0); const resto = (+r.ventas || 0) - con;
+      if (resto > 0) L.push({ local: r.local, canal: r.plataforma, nombre: 'Sin detalle de productos', uds: 0, imp: resto, fi: null, sd: true }); });
     const pedidosDel = dr.reduce((s, r) => s + (+r.pedidos || 0), 0);
     return { L, pedidosDel };
   }
@@ -78,6 +81,7 @@
     document.querySelectorAll('[data-gpper]').forEach(b => b.classList.toggle('activa', b.dataset.gpper === periodo));
     try {
       try { const aj = await api.ajustesDelivery(); if (aj && aj.coste_pct_sin_detalle != null) PCT = +aj.coste_pct_sin_detalle; } catch (e) {}
+      FICHAS = {};   // las lecturas ya están en la caché común: así un coste recién cambiado se ve al volver
       await fichas();
       RC = await window.OP.preciosCanal(ids(), 60).catch(() => null);
       const [d, h] = rango(periodo); const dur = h - d; const dA = new Date(d.getTime() - dur);
@@ -101,7 +105,7 @@
       ${k('', 'Con escandallo', Math.round(S.cob) + ' %', `de las ventas tiene coste real · food cost real ${p1(S.fcReal)} %`)}
       ${k('', 'Envases de delivery', envases ? eur0(envases) : '—', envases ? `${pedidosDel} pedidos × ${euros(ENVASE_PEDIDO)} (bolsa, envase, tarrina, servilleta)` : 'Sólo cuenta en Uber y Glovo')}</div>`;
     // ── Por familia: % del gasto frente a % de las ventas
-    const F = {}; L.forEach(x => { const c = (x.fi && x.fi.cat) || 'Sin escandallo'; const o = F[c] = F[c] || { base: 0, gasto: 0, real: true }; const b = x.imp / 1.1; o.base += b;
+    const F = {}; L.forEach(x => { const c = x.sd ? 'Uber y Glovo sin detalle' : (x.fi && x.fi.cat) || 'Sin escandallo'; const o = F[c] = F[c] || { base: 0, gasto: 0, real: true }; const b = x.imp / 1.1; o.base += b;
       if (x.fi && x.fi.coste != null) o.gasto += x.uds * x.fi.coste; else { o.gasto += estDe(x, b); o.real = false; } });
     const fam = Object.entries(F).sort((a, b) => b[1].gasto - a[1].gasto);
     html += `<div class="pn-fila"><div class="panel"><div class="panel-cab"><h2>¿A dónde va el gasto?</h2><span class="nota">Por familia · barra oscura: parte del gasto · clara: parte de las ventas</span></div>
@@ -118,7 +122,7 @@
       ${porLocal.length > 1 ? `<div class="gp-locales">${porLocal.map(([id, s]) => `<div><span>${esc(nombreLocal(id))}</span><i class="sl-barra"><u style="width:${Math.min(100, s.fc * 2.5)}%;background:${s.fc > 33 ? 'var(--mal)' : s.fc > OBJ ? 'var(--oro)' : 'var(--nopal)'}"></u></i><b>${p1(s.fc)} %</b></div>`).join('')}</div>` : ''}
       <p class="nota">En delivery el precio es más alto, así que el food cost baja; pero ahí se paga además la comisión y los envases.${RC ? " " + esc(window.OP.textoRecargo(RC)) + "; lo que no tiene escandallo se estima sobre el precio de sala." : ""} Pulsa un canal para ver sólo ese.</p></div></div>`;
     // ── Productos que más gastan
-    const P = {}; L.forEach(x => { const key = x.fi ? 'id:' + x.fi.nombre : norm(x.nombre); const o = P[key] = P[key] || { nombre: x.fi ? x.fi.nombre : x.nombre, fi: x.fi, uds: 0, imp: 0, gasto: 0 }; o.uds += x.uds; o.imp += x.imp;
+    const P = {}; L.filter(x => !x.sd).forEach(x => { const key = x.fi ? 'id:' + x.fi.nombre : norm(x.nombre); const o = P[key] = P[key] || { nombre: x.fi ? x.fi.nombre : x.nombre, fi: x.fi, uds: 0, imp: 0, gasto: 0 }; o.uds += x.uds; o.imp += x.imp;
       o.gasto += x.fi && x.fi.coste != null ? x.uds * x.fi.coste : x.imp / 1.1 * PCT / 100; });
     const prods = Object.values(P).map(o => ({ ...o, base: o.imp / 1.1, pvp: o.imp / o.uds, real: !!(o.fi && o.fi.coste != null) })).map(o => ({ ...o, fc: pc(o.gasto, o.base), mg: (o.base - o.gasto) / o.uds }));
     const top = prods.slice().sort((a, b) => b.gasto - a.gasto).slice(0, 15);

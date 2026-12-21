@@ -70,9 +70,9 @@
       const pr = await api.productosImportados(id, d.toISOString(), fin.toISOString()).catch(() => []);
       pr.forEach(r => { const a = new Date(r.desde + 'T00:00'), b = new Date(r.hasta + 'T00:00'); const tot = Math.max(1, (b - a) / 864e5);
         const fr = Math.max(0, (Math.min(b, fin) - Math.max(a, d)) / 864e5) / tot; if (fr > 0) pon('local', r.producto, r.unidades * fr, r.categoria); });
-      if (!pr.length) (await api.ticketsEntre(id, d.toISOString(), fin.toISOString()).catch(() => [])).filter(t => !t.anulado)
-        .forEach(t => (t.lineas || []).forEach(l => pon('local', l.nombre, +l.cantidad)));
-      fuentes.add(pr.length ? 'Last App' : 'TPV');
+      const propios = (await api.ticketsEntre(id, d.toISOString(), fin.toISOString()).catch(() => [])).filter(t => !t.anulado);
+      propios.forEach(t => (t.lineas || []).forEach(l => pon('local', l.nombre, +l.cantidad)));
+      if (pr.length) fuentes.add('Last App'); if (propios.length || !pr.length) fuentes.add('TPV');
     }
     // Delivery: lo pegado a mano para ese mes manda; si no, el detalle diario que haya (local a local).
     const cob = { local: [...fuentes].join(' + '), uber: null, glovo: null };

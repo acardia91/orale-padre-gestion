@@ -44,17 +44,19 @@
     $('#in-desde').value = iso(desde); const ult = new Date(hasta); ult.setDate(ult.getDate() - 1); $('#in-hasta').value = iso(ult);
     // Periodo anterior de la misma duración, justo antes.
     const largo = hasta - desde; const pd = new Date(desde.getTime() - largo), ph = new Date(desde);
+    // Si el periodo incluye hoy, el anterior se corta a la misma hora (y sin el delivery de ese día, que hoy aún no ha llegado).
+    const falta = Math.max(0, hasta - Date.now()), phT = new Date(ph.getTime() - falta), phD = new Date(ph.getTime() - (falta ? 2 : 1) * 86400000);
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL];
     $('#in-kpis').innerHTML = '<p class="nota">Cargando…</p>';
     try {
       const [act, ant, emp, deliv, delivAnt, aj] = await Promise.all([
-        traer(ids, desde, hasta), traer(ids, pd, ph),
+        traer(ids, desde, hasta), traer(ids, pd, phT),
         api.informeEmpleados(LOCAL === '*' ? null : LOCAL, desde.toISOString(), hasta.toISOString()).catch(() => []),
         api.deliveryEntre(iso(desde), iso(ult)).catch(() => []),
-        api.deliveryEntre(iso(pd), iso(new Date(ph.getTime() - 86400000))).catch(() => []),
+        api.deliveryEntre(iso(pd), iso(phD)).catch(() => []),
         api.ajustesDelivery ? api.ajustesDelivery().catch(() => ({})) : {},
       ]);
-      const filtra = rs => LOCAL === '*' ? rs : rs.filter(r => r.local === LOCAL);
+      const filtra = rs => rs.filter(r => ids.includes(r.local));
       datos = { act, ant, emp, deliv: filtra(deliv), delivAnt: filtra(delivAnt), pd, ph, aj: aj || {} };
     } catch (ex) { $('#in-kpis').innerHTML = `<p class="aviso">${esc(mensajeError(ex))}</p>`; return; }
     pinta();
@@ -116,8 +118,8 @@
       k('Tickets', A.tickets, `antes ${B.tickets}`, delta(A.tickets, B.tickets)) +
       k('Ticket medio', A.tickets ? euros(tmA) : '—', B.tickets ? `antes ${euros(tmB)}` : '', delta(tmA, tmB)) +
       k('Productos vendidos', A.uds, `antes ${B.uds}`, delta(A.uds, B.uds)) +
-      k('Descuentos', euros(A.desc), `${pct(A.desc, A.ventas + A.desc)}% de lo vendido`, delta(A.desc, B.desc, true)) +
-      k('Margen bruto (escandallo)', margen == null ? '—' : margen.toLocaleString('es-ES') + '%', margen == null ? 'faltan costes en la carta' : `coste ${euros(Math.round(A.gasto))} · ${pct(A.baseConCoste, A.baseTotal)}% de lo vendido con coste`) +
+      k('Descuentos', euros(A.desc), `${String(pct(A.desc, A.ventas + A.desc)).replace('.', ',')} % de lo vendido`, delta(A.desc, B.desc, true)) +
+      k('Margen bruto (escandallo)', margen == null ? '—' : margen.toLocaleString('es-ES') + ' %', margen == null ? 'faltan costes en la carta' : `coste ${euros(Math.round(A.gasto))} · ${String(pct(A.baseConCoste, A.baseTotal)).replace('.', ',')} % de lo vendido con coste`) +
       k('Delivery (Uber + Glovo)', euros(delA), `${dn(datos.deliv)} pedidos · antes ${euros(delB)}`, delta(delA, delB));
 
     // Canales
@@ -125,13 +127,13 @@
       ['Glovo', dv(datos.deliv.filter(r => r.plataforma === 'glovo')), dv(datos.delivAnt.filter(r => r.plataforma === 'glovo'))]];
     const totC = canales.reduce((s, c) => s + c[1], 0) || 1;
     $('#in-canales').innerHTML = `<thead><tr><th>Canal</th><th class="num">Ventas</th><th class="num">%</th><th class="num">vs antes</th><th style="width:35%"></th></tr></thead><tbody>` +
-      canales.map(c => `<tr><td><b>${c[0]}</b></td><td class="num">${euros(c[1])}</td><td class="num">${pct(c[1], totC)}%</td><td class="num">${delta(c[1], c[2])}</td>
+      canales.map(c => `<tr><td><b>${c[0]}</b></td><td class="num">${euros(c[1])}</td><td class="num">${String(pct(c[1], totC)).replace('.', ',')} %</td><td class="num">${delta(c[1], c[2])}</td>
         <td><div class="barra-h"><span style="width:${pct(c[1], totC)}%"></span></div></td></tr>`).join('') + '</tbody>';
 
     // Categorías
     const cats = A.cats.sort((a, b) => b.imp - a.imp); const totCat = cats.reduce((s, c) => s + c.imp, 0) || 1;
     $('#in-cats').innerHTML = cats.length ? `<thead><tr><th>Categoría</th><th class="num">Uds.</th><th class="num">Importe</th><th class="num">%</th><th style="width:30%"></th></tr></thead><tbody>` +
-      cats.map(c => `<tr><td><b>${esc(c.nombre)}</b></td><td class="num">${c.u}</td><td class="num">${euros(c.imp)}</td><td class="num">${pct(c.imp, totCat)}%</td>
+      cats.map(c => `<tr><td><b>${esc(c.nombre)}</b></td><td class="num">${c.u}</td><td class="num">${euros(c.imp)}</td><td class="num">${String(pct(c.imp, totCat)).replace('.', ',')} %</td>
         <td><div class="barra-h"><span style="width:${pct(c.imp, cats[0].imp)}%"></span></div></td></tr>`).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Sin ventas en este periodo.</td></tr></tbody>';
 
@@ -165,7 +167,7 @@
     const th = (k, t, num) => `<th class="${num ? 'num' : ''}"><button type="button" class="ord ${orden === k ? 'activo' : ''}" data-orden="${k}">${t}${orden === k ? ' ▾' : ''}</button></th>`;
     $('#in-prods').innerHTML = lista.length ? `<thead><tr>${th('nombre', 'Producto')}<th>Categoría</th>${th('u', 'Uds.', 1)}<th class="num">vs antes</th>${th('imp', 'Importe', 1)}<th class="num">%</th><th class="num">Coste</th>${th('margen', 'Margen €', 1)}${th('mpct', 'Margen %', 1)}</tr></thead><tbody>` +
       lista.map(p => `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.cat)}</td><td class="num">${p.u}</td><td class="num">${delta(p.u, p.antes)}</td><td class="num">${euros(p.imp)}</td>
-        <td class="num">${pct(p.imp, tot)}%</td><td class="num">${p.conCoste ? euros(Math.round(p.coste)) : '<small>sin coste</small>'}</td>
+        <td class="num">${String(pct(p.imp, tot)).replace('.', ',')} %</td><td class="num">${p.conCoste ? euros(Math.round(p.coste)) : '<small>sin coste</small>'}</td>
         <td class="num">${p.margen == null ? '—' : euros(Math.round(p.margen))}</td>
         <td class="num">${p.mpct == null ? '—' : `<span class="tag ${p.mpct >= 65 ? 'verde' : p.mpct < 50 ? 'rojo' : ''}">${p.mpct.toLocaleString('es-ES')}%</span>`}</td></tr>`).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Sin ventas en este periodo.</td></tr></tbody>';

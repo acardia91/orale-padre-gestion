@@ -27,9 +27,10 @@
     const el = document.getElementById('rc-biblio'); if (!el || el.dataset.ok) return; el.dataset.ok = 1;
     el.innerHTML = `<div class="panel bb-panel"><div class="panel-cab"><div><h2>Biblioteca de hostelería</h2><p class="nota">Lecturas cortas del sector, elegidas para lo que sois: mexicano fast-casual, 4 locales, sala + delivery. Cada una dice dónde mirarlo aquí.</p></div></div>
       <div class="pestanas mk-filtros"><button type="button" data-bb="" class="activa">Todo</button>${Object.entries(G).map(([k, [n]]) => `<button type="button" data-bb="${k}">${n}</button>`).join('')}</div>
-      <div class="mk-ideas">${T.map(([g, t, d, aqui, h]) => `<article class="mk-idea bb" data-g="${g}"><span class="tag ${G[g][1]}">${G[g][0]}</span><b>${t}</b><p>${d}</p><a class="bb-aqui" href="${h}">${aqui} →</a></article>`).join('')}</div></div>`;
+      <div class="mk-ideas">${T.map(([g, t, d, aqui, h]) => `<article class="mk-idea bb" data-g="${g}"><span class="tag ${G[g][1]}">${G[g][0]}</span><b>${t}</b><p>${d}</p><a class="bb-aqui" href="${h}">${aqui} →</a></article>`).join('')}</div><button type="button" class="b bb-mas">Ver las ${T.length} fichas</button></div>`;
+    el.querySelector('.bb-panel').classList.add('corta'); el.querySelector('.bb-mas').onclick = () => el.querySelector('.bb-panel').classList.remove('corta');
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bb]'); if (!b) return;
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bb]'); if (!b) return; b.closest('.bb-panel').classList.toggle('corta', !b.dataset.bb);
     document.querySelectorAll('[data-bb]').forEach(x => x.classList.toggle('activa', x === b)); document.querySelectorAll('.bb').forEach(c => { c.hidden = b.dataset.bb && c.dataset.g !== b.dataset.bb; }); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pinta); else pinta();
 })();

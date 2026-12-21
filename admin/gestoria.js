@@ -57,13 +57,13 @@
     const datos = await Promise.all(locales.map(async l => {
       const [ts, fs, cz, imp] = await Promise.all([
         api.ticketsEntre(l.id, d, h),
-        api.facturasEntre ? api.facturasEntre(l.id, d, h).catch(() => []) : [],
-        api.cierres ? api.cierres(l.id, d, h).catch(() => []) : [],
-        api.ventasImportadasEntre ? api.ventasImportadasEntre(l.id, d, h).catch(() => []) : [],
+        api.facturasEntre ? api.facturasEntre(l.id, d, h) : [],
+        api.cierres ? api.cierres(l.id, d, h) : [],
+        api.ventasImportadasEntre ? api.ventasImportadasEntre(l.id, d, h) : [],
       ]);
       return { l, ts, fs, cz, imp };
     }));
-    const delivery = (api.deliveryEntre ? await api.deliveryEntre(diaISO(desde), diaISO(ultimo)).catch(() => []) : [])
+    const delivery = (api.deliveryEntre ? await api.deliveryEntre(diaISO(desde), diaISO(ultimo)) : [])
       .filter(r => locales.some(l => l.id === r.local));
 
     // ── Facturas emitidas (tickets propios) ──

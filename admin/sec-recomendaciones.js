@@ -35,7 +35,8 @@
     AJ = { uber: { comision_pct: 30, envase_eur: 0.5 }, glovo: { comision_pct: 30, envase_eur: 0.5 }, coste_pct_sin_detalle: 30, ...(AJ || {}) };
   }
   async function datosDe(local) {
-    const h = new Date(); h.setHours(0, 0, 0, 0); h.setDate(h.getDate() + 1);
+    // Días completos, hasta ayer: hoy está a medias y Uber, Glovo y Last App llegan mañana (contarlo daba bajadas falsas).
+    const h = new Date(); h.setHours(0, 0, 0, 0);
     const d = new Date(h); d.setDate(d.getDate() - DIASN);
     const dp = new Date(d); dp.setDate(dp.getDate() - DIASN);
     const fut = new Date(h); fut.setDate(fut.getDate() + 30);
@@ -205,7 +206,8 @@
         const rs = D.deliv.filter(r => r.plataforma === pl && r.neto != null && r.ventas > 0); const v = sum(rs, r => r.ventas), n = sum(rs, r => r.neto);
         if (v < 20000) return;
         // En Glovo el neto del portal no descuenta la comisión (llega en factura aparte): se suma la de ajustes si no viene.
-        const sinCom = pl === 'glovo' && !rs.some(r => r.comision != null); const ef = pc(v - n, v) + (sinCom ? (AJ && AJ.glovo ? AJ.glovo.comision_pct : 30) : 0), queda = 100 - ef - (baseCon ? fc : 30);
+        const car = AJ && AJ.glovo && AJ.glovo.sin_comision, enCar = r => car && r.fecha >= car.desde && r.fecha <= car.hasta;   // periodo de Glovo sin comisión
+        const sinCom = pl === 'glovo' && !rs.some(r => r.comision != null); const ef = pc(v - n, v) + (sinCom ? (AJ && AJ.glovo ? AJ.glovo.comision_pct : 30) * pc(sum(rs.filter(r => !enCar(r)), r => r.ventas), v) / 100 : 0), queda = 100 - ef - (baseCon ? fc : 30);
         const d = `${euros(Math.round((v * ef) / 100))} de ${euros(v)} vendidos${sinCom ? ' (comisión de Glovo estimada con Ajustes: llega en factura)' : ''} · de cada 100 € te quedan unos ${Math.round(queda)} € después de plataforma y producto${baseCon ? '' : ' (producto estimado al 30 %)'}`;
         if (ef > 35) add({ id: 'comision-' + pl, nivel: ef > 40 ? 'alta' : 'media', area: 'Delivery', titulo: `${nom} se queda el ${p1(ef)} % de cada pedido`, dato: d,
           porque: 'Es la comisión efectiva: la comisión del contrato (en torno al 30 %) más las promociones que pagas tú, los anuncios y los reembolsos. Todo lo que pasa del 30–35 % son promos y anuncios, y eso sí lo decides tú.',
@@ -384,7 +386,7 @@
     $('#rc-areas').innerHTML = `<button type="button" class="rc-area-chip ${!AREA ? 'activa' : ''}" data-rcarea="">Todas las áreas</button>` +
       Object.entries(areas).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<button type="button" class="rc-area-chip ${AREA === a ? 'activa' : ''}" data-rcarea="${esc(a)}">${icono(a)} ${esc(a)}${n ? ` <em>${n}</em>` : ''}</button>`).join('');
     const top = todas.filter(r => r.nivel !== 'bien' && !esHecha(r.local, r) && visible(r)).sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel]).slice(0, 3);
-    $('#rc-prioridad').innerHTML = top.length && !filtro && !Q ? `<h2 class="rc-h">🎯 Empieza por aquí</h2><div class="rc-lista rc-top3">${top.map(r => tarjeta(r.local, r, LOCAL === '*')).join('')}</div>` : '';
+    $('#rc-prioridad').innerHTML = top.length && acc.length - hech > 3 && !filtro && !Q ? `<h2 class="rc-h">🎯 Empieza por aquí</h2><div class="rc-lista rc-top3">${top.map(r => tarjeta(r.local, r, LOCAL === '*')).join('')}</div>` : '';
   }
   function pinta() {
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL]; i0 = 0;

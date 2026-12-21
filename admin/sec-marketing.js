@@ -123,25 +123,27 @@
   async function promos() {
     const fin = new Date(); fin.setDate(fin.getDate() - 1); const ini = new Date(2026, 9, 1);
     const rows = (await api.deliveryEntre(f(ini), f(fin)).catch(() => [])).filter(r => ids().includes(r.local));
-    const M = {}; rows.forEach(r => { const k = r.fecha.slice(0, 7) + '|' + r.plataforma; const x = M[k] = M[k] || { mes: r.fecha.slice(0, 7), pl: r.plataforma, ventas: 0, ped: 0, promos: 0, anuncios: 0, diasPromo: 0, pedPromo: 0, dias: 0, pedSin: 0 };
-      x.ventas += r.ventas || 0; x.ped += r.pedidos || 0; x.promos += r.promociones || 0; x.anuncios += r.anuncios || 0; x.dias++; if ((r.promociones || 0) + (r.anuncios || 0) > 0) { x.diasPromo++; x.pedPromo += r.pedidos || 0; } else x.pedSin += r.pedidos || 0; });
+    // Un día sin volcar promos ni anuncios no es «sin promo»: no se sabe, y no entra en la comparación.
+    const sabe = r => r.promociones != null || r.anuncios != null;
+    const M = {}; rows.forEach(r => { const k = r.fecha.slice(0, 7) + '|' + r.plataforma; const x = M[k] = M[k] || { mes: r.fecha.slice(0, 7), pl: r.plataforma, ventas: 0, ped: 0, promos: 0, anuncios: 0, diasPromo: 0, pedPromo: 0, dias: 0, pedSin: 0, vSabe: 0 };
+      x.ventas += r.ventas || 0; x.ped += r.pedidos || 0; x.promos += r.promociones || 0; x.anuncios += r.anuncios || 0; if (!sabe(r)) return; x.vSabe += r.ventas || 0; x.dias++; if ((r.promociones || 0) + (r.anuncios || 0) > 0) { x.diasPromo++; x.pedPromo += r.pedidos || 0; } else x.pedSin += r.pedidos || 0; });
     const filas = Object.values(M).sort((a, b) => a.mes.localeCompare(b.mes) || a.pl.localeCompare(b.pl));
     // Días con promo frente a días sin promo, mismo local, plataforma y día de la semana
-    const G = {}; rows.forEach(r => { const w = new Date(r.fecha + 'T12:00').getDay(); const k = r.local + '|' + r.plataforma + '|' + w; const g = G[k] = G[k] || { con: [], sin: [] }; ((r.promociones || 0) + (r.anuncios || 0) > 0 ? g.con : g.sin).push(r); });
+    const G = {}; const conDato = rows.filter(sabe); conDato.forEach(r => { const w = new Date(r.fecha + 'T12:00').getDay(); const k = r.local + '|' + r.plataforma + '|' + w; const g = G[k] = G[k] || { con: [], sin: [] }; ((r.promociones || 0) + (r.anuncios || 0) > 0 ? g.con : g.sin).push(r); });
     let dif = 0, n = 0, gasto = 0, extraPed = 0;
     Object.values(G).forEach(g => { if (!g.con.length || !g.sin.length) return; const m = a => a.reduce((s, r) => s + (r.pedidos || 0), 0) / a.length;
       const mv = a => a.reduce((s, r) => s + (r.ventas || 0), 0) / a.length; dif += (mv(g.con) - mv(g.sin)) * g.con.length; extraPed += (m(g.con) - m(g.sin)) * g.con.length; n += g.con.length; gasto += g.con.reduce((s, r) => s + (r.promociones || 0) + (r.anuncios || 0), 0); });
-    const tot = filas.reduce((s, x) => ({ v: s.v + x.ventas, p: s.p + x.promos + x.anuncios }), { v: 0, p: 0 });
+    const tot = filas.reduce((s, x) => ({ v: s.v + x.vSabe, p: s.p + x.promos + x.anuncios }), { v: 0, p: 0 });
     const k = (cls, t, v, s) => `<div class="pk ${cls}"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
-    let html = `<div class="pks">${k('pk-hero', 'Invertido en promos y anuncios', eur0(tot.p), `${p1(pc(tot.p, tot.v))} % de lo vendido en delivery desde octubre`)}
+    let html = `<div class="pks">${k('pk-hero', 'Invertido en promos y anuncios', eur0(tot.p), `${p1(pc(tot.p, tot.v))} % de lo vendido desde octubre en los días con dato (${conDato.length} de ${rows.length})`)}
       ${k('', 'Días con promo', n, 'Local × plataforma × día con descuento o anuncio')}
       ${k(n && dif < gasto ? 'an-ojo' : '', 'Venta extra en días con promo', n ? (dif >= 0 ? '+' : '−') + eur0(Math.abs(dif)) : '—', n ? `Frente al mismo día de la semana sin promo · ${extraPed >= 0 ? '+' : ''}${Math.round(extraPed)} pedidos` : 'Sin días comparables')}
       ${k('', 'Retorno', n && gasto ? p1(dif / gasto) + ' €' : '—', 'Venta extra por cada € de promo (bueno: más de 3 €)')}</div>`;
     html += `<div class="panel"><div class="panel-cab"><h2>Histórico de promociones en delivery</h2><span class="nota">Lo que descuentan Uber y Glovo a vuestro cargo y lo que se paga en anuncios</span></div><div class="tabla-wrap"><table class="tabla">
       <thead><tr><th>Mes</th><th>Plataforma</th><th class="num">Ventas</th><th class="num">Pedidos</th><th class="num">Promos</th><th class="num">Anuncios</th><th class="num">% sobre ventas</th><th class="num">Días con promo</th><th class="num">Pedidos/día con promo</th><th class="num">sin promo</th></tr></thead><tbody>
       ${filas.map(x => `<tr><td><b>${MESES[+x.mes.slice(5, 7) - 1]} ${x.mes.slice(2, 4)}</b></td><td><span class="tag ${x.pl}">${x.pl === 'uber' ? 'Uber Eats' : 'Glovo'}</span></td><td class="num">${eur0(x.ventas)}</td><td class="num">${x.ped}</td><td class="num">${x.promos ? eur0(x.promos) : '—'}</td><td class="num">${x.anuncios ? eur0(x.anuncios) : '—'}</td>
-        <td class="num">${x.promos + x.anuncios ? p1(pc(x.promos + x.anuncios, x.ventas)) + ' %' : '—'}</td><td class="num">${x.diasPromo}/${x.dias}</td><td class="num">${x.diasPromo ? p1(x.pedPromo / x.diasPromo) : '—'}</td><td class="num">${x.dias - x.diasPromo ? p1(x.pedSin / (x.dias - x.diasPromo)) : '—'}</td></tr>`).join('') || '<tr><td colspan="10" class="nota">Sin datos de delivery.</td></tr>'}</tbody></table></div>
-      <p class="nota">Las promos de Uber vienen ya descontadas en lo que os queda; las de Glovo se facturan aparte. Si un mes no tiene promos es que el agente no las ha leído o no hubo.</p></div>`;
+        <td class="num">${x.promos + x.anuncios ? p1(pc(x.promos + x.anuncios, x.vSabe)) + ' %' : '—'}</td><td class="num">${x.diasPromo}/${x.dias}</td><td class="num">${x.diasPromo ? p1(x.pedPromo / x.diasPromo) : '—'}</td><td class="num">${x.dias - x.diasPromo ? p1(x.pedSin / (x.dias - x.diasPromo)) : '—'}</td></tr>`).join('') || '<tr><td colspan="10" class="nota">Sin datos de delivery.</td></tr>'}</tbody></table></div>
+      <p class="nota">Las promos de Uber vienen ya descontadas en lo que os queda; las de Glovo se facturan aparte. Los porcentajes y las comparaciones sólo usan los días en que el agente ha leído promos o anuncios.</p></div>`;
     // Cómo plantear promos por tipo de cliente
     html += `<div class="panel"><h2>Qué promo para cada cliente</h2><div class="mk-tipos">
       ${tipoCli('Nuevo', 'azul', 'Que te prueben', ['Uber y Glovo: promo «sólo clientes nuevos» (20–30 % hasta X €); la paga la plataforma a medias en muchas campañas, pregunta a tu gestor de cuenta.', 'Pon tu producto estrella como reclamo, no el más barato: la primera impresión decide si repiten.', 'En la bolsa: tarjeta con QR a la web para el 2.º pedido directo (sin comisión).'])}
@@ -167,7 +169,7 @@
     await Promise.all(ids().map(async id => {
       const pr = await api.productosImportados(id, d.toISOString(), h.toISOString()).catch(() => []);
       pr.forEach(r => { const a = new Date(r.desde + 'T00:00'), b = new Date(r.hasta + 'T00:00'); const tot = Math.max(1, (b - a) / 86400000); const sol = Math.max(0, (Math.min(b, h) - Math.max(a, d)) / 86400000); const fr = sol / tot; if (fr > 0) pon(r.producto, r.unidades * fr, r.importe * fr, 'sala'); });
-      if (!pr.length) (await api.ticketsEntre(id, d.toISOString(), h.toISOString()).catch(() => [])).forEach(t => (t.lineas || []).forEach(l => pon(l.nombre, +l.cantidad, +l.unitario * +l.cantidad, 'sala')));
+      (await api.ticketsEntre(id, d.toISOString(), h.toISOString()).catch(() => [])).forEach(t => (t.lineas || []).forEach(l => pon(l.nombre, +l.cantidad, +l.unitario * +l.cantidad, 'sala')));
     }));
     (await api.deliveryEntre(f(d), f(new Date(h.getTime() - 86400000))).catch(() => [])).filter(r => ids().includes(r.local)).forEach(r => ((r.detalle && r.detalle.productos) || []).forEach(x => pon(x.nombre || x.producto, +(x.uds || x.unidades || 0), Math.round((+x.ventas_eur || 0) * 100), r.plataforma)));
     return [...P.values()];

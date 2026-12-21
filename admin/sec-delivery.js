@@ -24,18 +24,18 @@
   /* ── Rentabilidad real: ajustes y coste de cada producto (escandallo) por nombre ── */
   const AJ_DEF = { uber: { comision_pct: 30, envase_eur: 0.5 }, glovo: { comision_pct: 30, envase_eur: 0.5 }, web: { envase_eur: 0.5 }, tarjeta_pct: 0, coste_pct_sin_detalle: 30, margen_objetivo_pct: 25 };
   const mezclaAj = a => ({ ...AJ_DEF, ...(a || {}), uber: { ...AJ_DEF.uber, ...((a || {}).uber || {}) }, glovo: { ...AJ_DEF.glovo, ...((a || {}).glovo || {}) }, web: { ...AJ_DEF.web, ...((a || {}).web || {}) } });
-  let AJ = AJ_DEF, costePorNombre = null;
+  let AJ = AJ_DEF, costePorNombre = new Map();
   const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   async function cargaCostes() {
-    if (costePorNombre) return;
-    costePorNombre = new Map();
+    const m = new Map();
     const ids = LOCALES.length ? LOCALES.map(l => l.id) : ['tomares'];
     await Promise.all(ids.map(async id => {
       try {
         const [carta, cs] = await Promise.all([api.carta(id), api.costes(id)]);
-        (carta.productos || []).forEach(p => { const c = cs[p.id]; if (c && c.coste != null && !costePorNombre.has(norm(p.nombre))) costePorNombre.set(norm(p.nombre), c.coste); });
+        (carta.productos || []).forEach(p => { const c = cs[p.id]; if (c && c.coste != null && !m.has(norm(p.nombre))) m.set(norm(p.nombre), c.coste); });
       } catch (e) {}
     }));
+    costePorNombre = m;
   }
   const costeDe = nombre => { const k = norm(nombre); if (costePorNombre.has(k)) return costePorNombre.get(k);
     for (const [n, c] of costePorNombre) if (n.length > 5 && (k.includes(n) || n.includes(k))) return c; return null; };
@@ -47,7 +47,7 @@
     const d = new Date(h);
     if (r === '7') d.setDate(d.getDate() - 6);
     if (r === '30') d.setDate(d.getDate() - 29);
-    if (r === 'mes') { d.setTime(new Date().getTime()); d.setDate(1); h.setTime(new Date().getTime()); }
+    if (r === 'mes') d.setDate(1);   // del 1 a ayer (el día 1 enseña el mes que acaba de cerrar)
     return [iso(d), iso(h)];
   }
   async function cargar() {
@@ -62,6 +62,7 @@
     catch (ex) { $('#dl-kpis').innerHTML = `<p class="aviso">${esc(mensajeError(ex))}</p>`; return; }
     pinta(d, h);
   }
+  const trae = r => r.comision != null || r.anuncios != null || r.promociones != null;
   function pinta(d, h) {
     const fs = filas.filter(r => !filtroLocal || r.local === filtroLocal);
     try { analisis(fs, previas.filter(r => !filtroLocal || r.local === filtroLocal)); } catch (e) { console.warn(e); }
@@ -70,25 +71,27 @@
     const s = (arr, k) => arr.reduce((a, r) => a + (r[k] || 0), 0);
     const ventas = s(fs, 'ventas'), pedidos = s(fs, 'pedidos'), neto = s(fs, 'neto'), comision = s(fs, 'comision'), anuncios = s(fs, 'anuncios'), promos = s(fs, 'promociones');
     const conNeto = fs.filter(r => r.neto != null), ventasConNeto = s(conNeto, 'ventas'); const gastos = comision + anuncios + promos;
+    // El % se calcula sólo sobre los días que traen comisión, anuncios o promos: los que no, no son 0 €.
+    const conGasto = fs.filter(trae), ventasConGasto = s(conGasto, 'ventas');
     const conVal = fs.filter(r => r.valoracion != null && r.valoracion_tipo !== 'porcentaje');
     const k = (cls, t, v, sub) => `<div class="pk ${cls}"><small>${t}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
     $('#dl-kpis').innerHTML =
       k('pk-hero', 'Ventas delivery', euros(ventas), `${pedidos} pedidos · ticket medio ${pedidos ? euros(Math.round(ventas / pedidos)) : '—'}`) +
       k('', 'Lo que cobráis (neto)', neto ? euros(neto) : '—', ventasConNeto && neto ? `${Math.round(neto * 100 / ventasConNeto)} % de las ventas${conNeto.length < fs.length ? ' con neto (' + conNeto.length + ' de ' + fs.length + ' días)' : ''}` : '') +
-      k('', 'Comisión + anuncios + promos', gastos ? euros(gastos) : '—', gastos && ventas ? `${Math.round(gastos * 100 / ventas)} % de las ventas` : 'el agente no lo ha traído') +
+      k('', 'Comisión + anuncios + promos', gastos ? euros(gastos) : '—', gastos && ventasConGasto ? `${Math.round(gastos * 100 / ventasConGasto)} % de las ventas${conGasto.length < fs.length ? ' con dato (' + conGasto.length + ' de ' + fs.length + ' días)' : ''}` : 'el agente no lo ha traído') +
       k('', 'Cancelados / errores', `${s(fs, 'cancelados')} / ${s(fs, 'errores')}`, pedidos ? `${(((s(fs, 'cancelados') + s(fs, 'errores')) * 100) / pedidos).toFixed(1).replace('.', ',')} % de los pedidos` : '') +
       k('', 'Valoración media', conVal.length ? (conVal.reduce((a, r) => a + +r.valoracion, 0) / conVal.length).toFixed(2).replace('.', ',') + ' ★' : '—', 'sólo Uber (estrellas); Glovo da %');
 
     // Por local y plataforma
     const grupos = {};
-    fs.forEach(r => { const g = grupos[r.local + '|' + r.plataforma] = grupos[r.local + '|' + r.plataforma] || { local: r.local, plataforma: r.plataforma, pedidos: 0, ventas: 0, neto: 0, coste: 0, cancel: 0, err: 0, vals: [] };
-      g.pedidos += r.pedidos; g.ventas += r.ventas; g.neto += r.neto || 0; g.coste += (r.comision || 0) + (r.anuncios || 0) + (r.promociones || 0);
+    fs.forEach(r => { const g = grupos[r.local + '|' + r.plataforma] = grupos[r.local + '|' + r.plataforma] || { local: r.local, plataforma: r.plataforma, pedidos: 0, ventas: 0, neto: 0, coste: 0, conGasto: 0, cancel: 0, err: 0, vals: [] };
+      g.pedidos += r.pedidos; g.ventas += r.ventas; g.neto += r.neto || 0; if (trae(r)) g.conGasto += r.ventas; g.coste += (r.comision || 0) + (r.anuncios || 0) + (r.promociones || 0);
       g.cancel += r.cancelados || 0; g.err += r.errores || 0; if (r.valoracion != null) g.vals.push(r); });
     const gs = Object.values(grupos).sort((a, b) => b.ventas - a.ventas); const maxV = Math.max(1, ...gs.map(g => g.ventas));
     $('#dl-locales').innerHTML = gs.length ? `<thead><tr><th>Local</th><th>Plataforma</th><th class="num">Pedidos</th><th class="num">Ventas</th><th class="num">Neto</th><th class="num">Comisión y gastos</th><th class="num">Cancel. / errores</th><th class="num">Valoración</th><th style="width:18%"></th></tr></thead><tbody>` +
       gs.map(g => `<tr><td><b>${LOCS[g.local] || esc(g.local)}</b></td><td><span class="plat" style="--c:${PLAT[g.plataforma][1]}">${PLAT[g.plataforma][0]}</span></td>
         <td class="num">${g.pedidos}</td><td class="num"><b>${euros(g.ventas)}</b></td><td class="num">${g.neto ? euros(g.neto) : '—'}</td>
-        <td class="num">${g.coste ? euros(g.coste) + ` <small>(${Math.round(g.coste * 100 / Math.max(1, g.ventas))} %)</small>` : '—'}</td>
+        <td class="num">${g.coste ? euros(g.coste) + ` <small>(${Math.round(g.coste * 100 / Math.max(1, g.conGasto))} %)</small>` : '—'}</td>
         <td class="num">${g.cancel} / ${g.err}</td><td class="num">${g.vals.length ? val(g.vals[g.vals.length - 1]) : '—'}</td>
         <td><div class="mini-barra"><i style="width:${g.ventas * 100 / maxV}%;background:${PLAT[g.plataforma][1]}"></i></div></td></tr>`).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Todavía no hay datos de delivery en este periodo. Los vuelca el agente cada día, o puedes hacerlo con "Volcar datos".</td></tr></tbody>';
