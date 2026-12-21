@@ -246,6 +246,8 @@
     async borrarDoc(id) { guarda('op-demo-docs', lee('op-demo-docs', []).filter(d => d.id !== id)); },
     async cateringPeticiones() { return lee('op-demo-catering-pet', []); },
     async cateringEstado() {},
+    async enCasaPedidos() { return lee('op-demo-encasa', []); },
+    async enCasaEstado(id, estado) { const l = lee('op-demo-encasa', []); const p = l.find(x => x.id === id); if (p) p.estado = estado; guarda('op-demo-encasa', l); },
     async ajustesDelivery() { return lee('op-demo-deliv-ajustes', {}); },
     async guardarAjustesDelivery(d) { guarda('op-demo-deliv-ajustes', d); },
     async guardarCostes(local, costes) { const t = lee('op-demo-costes', {}); t[local] = t[local] || {};
@@ -798,6 +800,8 @@
     // Peticiones de catering de la web (necesita 73-catering-admin; si no está, devuelve null)
     async cateringPeticiones() { const { data, error } = await cliente().rpc('catering_peticiones'); if (error) { if (/function|not find|does not exist|PGRST202/i.test(error.message + error.code)) return null; throw error; } return data || []; },
     async cateringEstado(id, estado) { ok(await cliente().rpc('catering_estado', { p_id: id, p_estado: estado })); },
+    async enCasaPedidos(desde) { const { data, error } = await cliente().rpc('en_casa_pedidos', desde ? { p_desde: desde } : {}); if (error) { if (/function|not find|does not exist|PGRST202/i.test(error.message + error.code)) return null; throw error; } return data || []; },
+    async enCasaEstado(id, estado) { ok(await cliente().rpc('en_casa_estado', { p_id: id, p_estado: estado })); },
     async costes(local) { return Object.fromEntries(ok(await cliente().from('costes_producto').select('producto,coste,fuente').eq('local', local)).map(r => [r.producto, r])); },
     async ajustesDelivery() { const r = ok(await cliente().from('delivery_ajustes').select('datos').maybeSingle()); return (r && r.datos) || {}; },
     async guardarAjustesDelivery(d) { ok(await cliente().rpc('guardar_ajustes_delivery', { p_datos: d })); },
