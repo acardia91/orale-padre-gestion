@@ -23,7 +23,7 @@
       faq: [['He olvidado la contraseña', 'Pídele a Alex o a Rafa que te pongan una nueva en Admin → Usuarios → «Poner contraseña nueva a alguien del equipo».'], ['¿Y el PIN?', 'El PIN es para el TPV. Aquí siempre email y contraseña.']],
     },
     general: [
-      ['#a-nav', 'Menú de secciones', 'Todo el Admin está aquí. Arriba lo del <b>negocio</b> (ventas, carta, delivery…) y abajo lo de cada <b>local</b> (plano, horario, usuarios, reservas).'],
+      ['#a-nav', 'Menú de secciones', 'Todo el Admin está aquí. Va por grupos: el día a día, el dinero, la carta y las compras, los canales y el local. Con <b>Buscar</b> llegas a cualquier cosa escribiéndola.'],
       ['.org', 'Local', 'Cambia de local aquí. Con <b>Todos</b> ves los números juntos; las secciones de un local concreto te pedirán cuál.'],
       ['.a-ir-tpv', 'Ir al TPV y a Comandas', 'Atajos para abrir el TPV de sala o la pantalla de cocina.'],
       ['#op-ayuda', 'Ayuda', 'Este botón, en cualquier pantalla, te explica lo que estás viendo. También con la tecla <b>?</b>.'],
