@@ -1,6 +1,6 @@
 /* ÓRALE PADRE · admin · Órale en casa
    Pedidos de la caja de tacos para montar en casa (web /en-casa), con envío refrigerado 24/48 h a la península.
-   · Hoja de producción por día de SALIDA (la víspera de la entrega): kilos de cada carne, tortillas, guacamole, salsas…
+   · Hoja de producción por día de SALIDA (la víspera de la entrega): bolsas de 360 g de cada carne, tortillas, guacamole, salsas…
    · Lista de pedidos con su estado (pendiente de pago → pagado → confirmado → enviado → entregado).
    · Hoja de envío por pedido para imprimir y meter en la caja.
    Datos: pedidos_en_casa vía en_casa_pedidos() / en_casa_estado() (SQL 98, sólo encargados). */
@@ -10,8 +10,11 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // Mismo contenido por kilo que en /en-casa/index.html (CONFIG.porKg). Si se cambia allí, cambiarlo aquí.
-  const POR_KG = { tortillas: 24, guacamole: 300, cebolla: 200, queso: 200, limas: 3 };
+  // Mismo contenido por BOLSA de 360 g que en /en-casa/index.html (CONFIG.porKg). Si se cambia allí, cambiarlo aquí.
+  // Desde SQL 99, caja_kg / proteinas / extras.kg cuentan bolsas de 360 g, no kilos.
+  const POR_KG = { tortillas: 12, guacamole: 100, cebolla: 60, limas: 1 };
+  const BOLSA = 360;
+  const SALSA_DE = { cochinita: 'Salsa verde', pastor: 'Mayo chipotle', butter: 'Mayo de coco' };   // la que trae cada bolsa
   const EXTRA = { tortillas: 12, guaca: 300 };
   const CARNES = { cochinita: 'Cochinita pibil', pastor: 'Pollo al pastor', butter: 'Butter chicken' };
   const ESTADOS = {
@@ -29,16 +32,26 @@
   const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
   const gr = g => g >= 1000 ? (g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' kg' : g + ' g';
 
+  // Salsas de un pedido: { n: total, lista: ['3 Salsa verde', …], cuenta: {nombre: n} }
+  function salsas(p) {
+    const cuenta = {};
+    Object.entries(p.proteinas || {}).forEach(([id, v]) => { if (+v && SALSA_DE[id]) cuenta[SALSA_DE[id]] = (cuenta[SALSA_DE[id]] || 0) + +v; });
+    (p.salsas || []).forEach(s => cuenta[s] = (cuenta[s] || 0) + 1);
+    const n = Object.values(cuenta).reduce((s, v) => s + v, 0);
+    return { n, cuenta, lista: Object.entries(cuenta).map(([s, v]) => `${v} ${s}`) };
+  }
+  const bolsas = v => `${v} ${v === 1 ? 'bolsa' : 'bolsas'}`;
+
   // Lo que lleva un pedido (mismas cuentas que la web)
   function contenido(p) {
     const ex = p.extras || {}, kg = (p.caja_kg || 0) + (+ex.kg || 0);
+    const por = salsas(p);
     return {
       kg, carnes: p.proteinas || {},
       tortillas: kg * POR_KG.tortillas + (+ex.tortillas || 0) * EXTRA.tortillas,
       guacamole: kg * POR_KG.guacamole + (+ex.guaca || 0) * EXTRA.guaca,
-      cebolla: kg * POR_KG.cebolla, queso: kg * POR_KG.queso, limas: kg * POR_KG.limas,
-      salsas: (p.caja_kg || 0) + 1 + (+ex.salsa || 0),   // incluidas (kilos de la caja + 1) + extras
-      elegidas: p.salsas || [],
+      cebolla: kg * POR_KG.cebolla, limas: kg * POR_KG.limas,
+      salsas: por.n, elegidas: por.lista,   // una por bolsa (la de su sabor) + las extra
     };
   }
 
@@ -67,7 +80,7 @@
     const prox = porPreparar.map(p => salida(p.fecha_entrega)).filter(s => s >= h).sort()[0];
 
     let html = `<div class="pks">
-      ${k('pk-hero', 'Por preparar', porPreparar.length, `${porPreparar.reduce((s, p) => s + contenido(p).kg, 0)} kg de carne en total`)}
+      ${k('pk-hero', 'Por preparar', porPreparar.length, `${porPreparar.reduce((s, p) => s + contenido(p).kg, 0)} bolsas de carne en total`)}
       ${k('', 'Sin confirmar al cliente', sinConfirmar.length, sinConfirmar.length ? 'Pagados: escríbeles para confirmar la entrega' : 'Todo al día')}
       ${k('', 'Próxima salida', prox ? fecha(prox) : '—', prox ? `${porPreparar.filter(p => salida(p.fecha_entrega) === prox).length} cajas` : 'Ninguna pendiente')}
       ${k('', 'Cobrado este mes', euros(delMes.reduce((s, p) => s + (p.importe_pagado_cent || p.total_cent), 0)), `${delMes.length} cajas`)}</div>`;
@@ -78,11 +91,11 @@
     porPreparar.forEach(p => { const s = salida(p.fecha_entrega); (dias[s] = dias[s] || []).push(p); });
     const orden = Object.keys(dias).sort();
     html += `<div class="panel"><div class="panel-cab"><h2>Qué preparar cada día</h2>${orden.length ? '<button class="b b-mini" type="button" id="ec-imp-prod">Imprimir</button>' : ''}</div>
-      ${orden.length ? `<p class="nota">Se prepara y sale la víspera de la entrega, antes de las 12:00. Solo cuenta los pedidos pagados (pagado o confirmado).</p><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Sale</th><th class="num">Cajas</th>${Object.values(CARNES).map(n => `<th class="num">${n}</th>`).join('')}<th class="num">Tortillas</th><th class="num">Guacamole</th><th class="num">Cebolla</th><th class="num">Queso</th><th class="num">Limas</th><th>Salsas</th></tr></thead><tbody>
+      ${orden.length ? `<p class="nota">Se prepara y sale la víspera de la entrega, antes de las 12:00. Solo cuenta los pedidos pagados (pagado o confirmado).</p><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Sale</th><th class="num">Cajas</th>${Object.values(CARNES).map(n => `<th class="num">${n}</th>`).join('')}<th class="num">Tortillas</th><th class="num">Guacamole</th><th class="num">Cebolla</th><th class="num">Limas</th><th>Salsas</th></tr></thead><tbody>
         ${orden.map(s => { const ps = dias[s]; const t = suma(ps);
           return `<tr${s < h ? ' class="rt-mal"' : ''}><td><b>${fecha(s)}</b><small>entrega ${fecha(ps[0].fecha_entrega)}${s < h ? ' · ¡ya debería haber salido!' : ''}</small></td><td class="num">${ps.length}</td>
-            ${Object.keys(CARNES).map(c => `<td class="num">${t.carnes[c] ? `<b>${t.carnes[c]} kg</b>` : '—'}</td>`).join('')}
-            <td class="num">${t.tortillas}</td><td class="num">${gr(t.guacamole)}</td><td class="num">${gr(t.cebolla)}</td><td class="num">${gr(t.queso)}</td><td class="num">${t.limas}</td>
+            ${Object.keys(CARNES).map(c => `<td class="num">${t.carnes[c] ? `<b>${bolsas(t.carnes[c])}</b>` : '—'}</td>`).join('')}
+            <td class="num">${t.tortillas}</td><td class="num">${gr(t.guacamole)}</td><td class="num">${gr(t.cebolla)}</td><td class="num">${t.limas}</td>
             <td><small>${t.salsas} botes${Object.keys(t.elegidas).length ? ': ' + Object.entries(t.elegidas).map(([n, v]) => `${esc(n)} ${v}`).join(', ') : ''}</small></td></tr>`; }).join('')}</tbody></table></div>`
       : '<p class="nota">No hay cajas pagadas pendientes de salir.</p>'}</div>`;
 
@@ -93,12 +106,12 @@
     html += `<div class="panel"><div class="panel-cab"><h2>Pedidos</h2><div class="cab-acc">${tab('activos', 'En curso')}${tab('sinpagar', 'Sin pagar')}${tab('hechos', 'Entregados y cancelados')}${tab('todos', 'Todos')}</div></div>
       ${filas.length ? `<div class="tabla-wrap"><table class="tabla"><thead><tr><th>Nº</th><th>Entrega</th><th>Cliente</th><th>Destino</th><th>Caja</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead><tbody>
         ${filas.map(p => { const c = contenido(p); const [n, col] = ESTADOS[p.estado] || [p.estado, 'gris'];
-          const carnes = Object.entries(c.carnes).filter(([, v]) => v).map(([id, v]) => `${v} kg ${CARNES[id] || id}`).join(' · ');
+          const carnes = Object.entries(c.carnes).filter(([, v]) => v).map(([id, v]) => `${bolsas(v)} ${CARNES[id] || id}`).join(' · ');
           return `<tr><td><b>#${p.numero}</b><small>${new Date(p.creado).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small></td>
             <td><b>${fecha(p.fecha_entrega)}</b><small>sale ${fecha(salida(p.fecha_entrega))}</small></td>
             <td><b>${esc(p.nombre)}</b><small><a href="tel:${esc(p.telefono)}">${esc(p.telefono)}</a> · <a href="mailto:${esc(p.email)}">${esc(p.email)}</a></small></td>
             <td>${esc(p.poblacion)}<small>${esc(p.cp)}</small></td>
-            <td><b>${p.personas} pers. · ${c.kg} kg</b><small>${esc(carnes)}</small></td>
+            <td><b>${p.personas} pers. · ${bolsas(c.kg)}</b><small>${esc(carnes)}</small></td>
             <td class="num"><b>${euros(p.total_cent)}</b><small>${p.pagado ? 'cobrado ' + euros(p.importe_pagado_cent || p.total_cent) : 'sin cobrar'}</small></td>
             <td><span class="tag ${col}">${esc(n)}</span><br><select data-ecestado="${esc(p.id)}" aria-label="Cambiar estado del pedido ${p.numero}">${Object.entries(ESTADOS).map(([v, [t]]) => `<option value="${v}"${p.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
             <td class="ct-acc"><button class="b b-mini" type="button" data-ecabre="${esc(p.id)}">${ABIERTO === p.id ? 'Cerrar' : 'Ver'}</button><button class="b b-mini" type="button" data-ecimp="${esc(p.id)}">Hoja de envío</button></td></tr>
@@ -109,22 +122,22 @@
   }
 
   function suma(ps) {
-    const t = { carnes: {}, tortillas: 0, guacamole: 0, cebolla: 0, queso: 0, limas: 0, salsas: 0, elegidas: {} };
+    const t = { carnes: {}, tortillas: 0, guacamole: 0, cebolla: 0, limas: 0, salsas: 0, elegidas: {} };
     ps.forEach(p => { const c = contenido(p);
       Object.entries(c.carnes).forEach(([k, v]) => t.carnes[k] = (t.carnes[k] || 0) + (+v || 0));
-      ['tortillas', 'guacamole', 'cebolla', 'queso', 'limas', 'salsas'].forEach(k => t[k] += c[k]);
-      c.elegidas.forEach(s => t.elegidas[s] = (t.elegidas[s] || 0) + 1); });
+      ['tortillas', 'guacamole', 'cebolla', 'limas', 'salsas'].forEach(k => t[k] += c[k]);
+      Object.entries(salsas(p).cuenta).forEach(([s, v]) => t.elegidas[s] = (t.elegidas[s] || 0) + v); });
     return t;
   }
 
   function detalle(p, c) {
     const ex = p.extras || {};
-    const extras = [ex.kg && `${ex.kg} kg extra`, ex.tortillas && `${ex.tortillas} paq. tortillas`, ex.guaca && `${ex.guaca} guacamole extra`, ex.salsa && `${ex.salsa} salsas extra`].filter(Boolean).join(' · ') || 'Sin extras';
+    const extras = [ex.kg && `${bolsas(ex.kg)} extra`, ex.tortillas && `${ex.tortillas} paq. tortillas`, ex.guaca && `${ex.guaca} guacamole extra`, ex.salsa && `${ex.salsa} salsas extra`].filter(Boolean).join(' · ') || 'Sin extras';
     return `<div class="mk-tipos">
       <div class="mk-tipo"><b>Dirección de entrega</b><p>${esc(p.direccion)}<br>${esc(p.cp)} ${esc(p.poblacion)}</p>${p.notas ? `<p><b>Notas:</b> ${esc(p.notas)}</p>` : ''}</div>
-      <div class="mk-tipo"><b>Contenido</b><ul>${Object.entries(c.carnes).filter(([, v]) => v).map(([id, v]) => `<li>${v} kg ${CARNES[id] || id}</li>`).join('')}
-        <li>${c.tortillas} tortillas · ${gr(c.guacamole)} guacamole</li><li>${gr(c.cebolla)} cebolla · ${gr(c.queso)} queso · ${c.limas} limas</li>
-        <li>${c.salsas} botes de salsa${c.elegidas.length ? ' (' + c.elegidas.map(esc).join(', ') + ')' : ''}</li><li>${extras}</li></ul></div>
+      <div class="mk-tipo"><b>Contenido</b><ul>${Object.entries(c.carnes).filter(([, v]) => v).map(([id, v]) => `<li>${bolsas(v)} de ${BOLSA} g · ${CARNES[id] || id}</li>`).join('')}
+        <li>${c.tortillas} tortillas · ${gr(c.guacamole)} guacamole</li><li>${gr(c.cebolla)} cebolla encurtida · ${c.limas} limas</li>
+        <li>${c.salsas} botes de salsa${c.elegidas.length ? ': ' + c.elegidas.map(esc).join(', ') : ''}</li><li>${extras}</li></ul></div>
       <div class="mk-tipo"><b>Importe</b><p>Envío ${p.envio_cent ? euros(p.envio_cent) : 'gratis'} · total ${euros(p.total_cent)}${p.total_web_cent && p.total_web_cent !== p.total_cent ? ` <span class="tag rojo">en la web vio ${euros(p.total_web_cent)}</span>` : ''}</p>
         <p>${p.pagado ? `Pagado el ${new Date(p.pagado).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Sin pagar'}${p.error ? ` · <b>${esc(p.error)}</b>` : ''}</p></div></div>`;
   }
@@ -150,8 +163,8 @@
       <div class="dir">${esc(p.nombre)}<br>${esc(p.direccion)}<br>${esc(p.cp)} ${esc(p.poblacion)}<br>Tel. ${esc(p.telefono)}</div>
       ${p.notas ? `<p><b>Notas del cliente:</b> ${esc(p.notas)}</p>` : ''}
       <table><thead><tr><th></th><th>Va en la caja</th></tr></thead><tbody>
-        ${Object.entries(c.carnes).filter(([, v]) => v).map(([id, v]) => linea(`<b>${v} × 1 kg ${CARNES[id] || id}</b> (al vacío)`)).join('')}
-        ${linea(`${c.tortillas} tortillas de maíz`)}${linea(`${gr(c.guacamole)} de guacamole`)}${linea(`${gr(c.cebolla)} de cebolla y cilantro`)}${linea(`${gr(c.queso)} de queso`)}${linea(`${c.limas} limas`)}
+        ${Object.entries(c.carnes).filter(([, v]) => v).map(([id, v]) => linea(`<b>${v} × ${BOLSA} g ${CARNES[id] || id}</b> (al vacío)`)).join('')}
+        ${linea(`${c.tortillas} tortillas de maíz`)}${linea(`${gr(c.guacamole)} de guacamole`)}${linea(`${gr(c.cebolla)} de cebolla encurtida`)}${linea(`${c.limas} limas`)}
         ${linea(`${c.salsas} botes de salsa${c.elegidas.length ? ': ' + c.elegidas.map(esc).join(', ') : ''}`)}
         ${linea('Instrucciones para calentar y montar')}${linea('Placas de frío')}</tbody></table>
       <footer>Órale Padre · 661 018 380 · oralepadre.com/en-casa</footer></div>`;
@@ -163,10 +176,10 @@
     return Object.keys(dias).sort().map(s => { const ps = dias[s], t = suma(ps);
       return `<div class="hoja"><header><div><div class="k">Órale en casa · producción</div><h1>Sale el ${fecha(s, { weekday: 'long', day: 'numeric', month: 'long' })}</h1></div><img src="${location.origin}/img/logo-tinta.png" alt="Órale Padre" width="90"></header>
         <p>${ps.length} cajas · entrega ${fecha(ps[0].fecha_entrega, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <table><tbody>${Object.keys(CARNES).filter(k => t.carnes[k]).map(k => `<tr><td class="chk"></td><td><b>${CARNES[k]}</b></td><td><b>${t.carnes[k]} bolsas de 1 kg</b></td></tr>`).join('')}
+        <table><tbody>${Object.keys(CARNES).filter(k => t.carnes[k]).map(k => `<tr><td class="chk"></td><td><b>${CARNES[k]}</b></td><td><b>${bolsas(t.carnes[k])} de ${BOLSA} g</b></td></tr>`).join('')}
           <tr><td class="chk"></td><td>Tortillas</td><td>${t.tortillas}</td></tr><tr><td class="chk"></td><td>Guacamole</td><td>${gr(t.guacamole)}</td></tr>
-          <tr><td class="chk"></td><td>Cebolla y cilantro</td><td>${gr(t.cebolla)}</td></tr><tr><td class="chk"></td><td>Queso</td><td>${gr(t.queso)}</td></tr><tr><td class="chk"></td><td>Limas</td><td>${t.limas}</td></tr>
-          <tr><td class="chk"></td><td>Salsas</td><td>${t.salsas} botes${Object.keys(t.elegidas).length ? '<br><small>' + Object.entries(t.elegidas).map(([n, v]) => `${esc(n)}: ${v} cajas la piden`).join(' · ') + '</small>' : ''}</td></tr></tbody></table>
+          <tr><td class="chk"></td><td>Cebolla encurtida</td><td>${gr(t.cebolla)}</td></tr><tr><td class="chk"></td><td>Limas</td><td>${t.limas}</td></tr>
+          <tr><td class="chk"></td><td>Salsas</td><td>${t.salsas} botes${Object.keys(t.elegidas).length ? '<br><small>' + Object.entries(t.elegidas).map(([n, v]) => `${esc(n)}: ${v}`).join(' · ') + '</small>' : ''}</td></tr></tbody></table>
         <table><thead><tr><th></th><th>Caja</th><th>Cliente</th><th>Destino</th><th>Carne</th></tr></thead><tbody>${ps.map(p => `<tr><td class="chk"></td><td>#${p.numero} · ${p.personas} p.</td><td>${esc(p.nombre)}</td><td>${esc(p.cp)} ${esc(p.poblacion)}</td><td>${Object.entries(p.proteinas || {}).filter(([, v]) => v).map(([id, v]) => `${v} ${CARNES[id] || id}`).join(', ')}</td></tr>`).join('')}</tbody></table></div>`; }).join('');
   }
 
