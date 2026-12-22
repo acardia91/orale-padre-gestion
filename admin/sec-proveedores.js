@@ -104,8 +104,8 @@
     return `<div class="panel"><div class="panel-cab"><h2>Quién nos vende qué</h2><button class="b b-mini" type="button" data-pvnuevo>+ Añadir proveedor</button></div>
       <div class="pv-grid">${P.map(p => `<article class="pv-card ${abierta === p.clave ? 'abierta' : ''}">
         <header><div><b>${esc(p.nombre)}</b><small>${esc(p.cat)} · ${esc(p.locales || '')}</small></div><span class="tag gris">${p.productos.length} productos</span></header>
-        <div class="pv-datos">${p.comercial ? `<span>👤 ${esc(p.comercial)}</span>` : ''}${p.telefono ? `<a href="tel:${esc(p.telefono.replace(/\s/g, ''))}">📞 ${esc(p.telefono)}</a>` : ''}${p.email ? `<a href="mailto:${esc(p.email)}">✉️ ${esc(p.email)}</a>` : ''}
-          ${p.dias ? `<span>🗓 ${esc(p.dias)}</span>` : ''}${p.minimo ? `<span>Mínimo ${esc(p.minimo)}</span>` : ''}${p.pago ? `<span>💳 ${esc(p.pago)}</span>` : ''}
+        <div class="pv-datos">${p.comercial ? `<span>${esc(p.comercial)}</span>` : ''}${p.telefono ? `<a href="tel:${esc(p.telefono.replace(/\s/g, ''))}">${esc(p.telefono)}</a>` : ''}${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}
+          ${p.dias ? `<span>${esc(p.dias)}</span>` : ''}${p.minimo ? `<span>Mínimo ${esc(p.minimo)}</span>` : ''}${p.pago ? `<span>${esc(p.pago)}</span>` : ''}
           ${!p.telefono && !p.email ? '<span class="txt-ojo">Sin contacto guardado</span>' : ''}</div>
         <p class="nota">${esc(p.notas || '')}</p>
         <button class="b b-mini" type="button" data-pvabre="${esc(p.clave)}">${abierta === p.clave ? 'Cerrar' : 'Ver precios y editar'}</button>
@@ -131,7 +131,7 @@
     const todos = PEND.map(([id, t, pr]) => ({ id, t, pr })).concat(extra);
     const hechas = todos.filter(x => hechos[x.id]);
     const fila = (x, h) => `<label class="pv-pend ${h ? 'hecha' : ''}"><input type="checkbox" data-pvhecho="${esc(x.id)}" ${h ? 'checked' : ''}><span>${esc(x.t)}</span>${x.pr ? `<i class="tag ${x.pr === 'Alto' ? 'rojo' : x.pr === 'Medio' ? 'oro' : 'gris'}">${x.pr}</i>` : ''}</label>`;
-    return `<div class="panel"><h2>Gestiones con proveedores</h2><div class="pv-pends">${pend.map(x => fila(x, false)).join('') || '<p class="nota">Nada pendiente. 🎉</p>'}</div>
+    return `<div class="panel"><h2>Gestiones con proveedores</h2><div class="pv-pends">${pend.map(x => fila(x, false)).join('') || '<p class="nota">Nada pendiente.</p>'}</div>
       <div class="pv-nueva"><input id="pv-tarea" placeholder="Añadir gestión: p. ej. pedir presupuesto de servilletas a otro proveedor"><button class="b b-mini" type="button" data-pvtarea>Añadir</button></div>
       ${hechas.length ? `<details class="pv-hechas"><summary>Hechas (${hechas.length})</summary>${hechas.map(x => fila(x, true)).join('')}</details>` : ''}</div>`;
   }

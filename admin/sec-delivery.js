@@ -29,12 +29,9 @@
   async function cargaCostes() {
     const m = new Map();
     const ids = LOCALES.length ? LOCALES.map(l => l.id) : ['tomares'];
-    await Promise.all(ids.map(async id => {
-      try {
-        const [carta, cs] = await Promise.all([api.carta(id), api.costes(id)]);
-        (carta.productos || []).forEach(p => { const c = cs[p.id]; if (c && c.coste != null && !m.has(norm(p.nombre))) m.set(norm(p.nombre), c.coste); });
-      } catch (e) {}
-    }));
+    // Se juntan siempre en el mismo orden de locales: antes mandaba el que respondía primero y el coste bailaba.
+    const L = await Promise.all(ids.map(id => Promise.all([api.carta(id), api.costes(id)]).catch(() => [{}, {}])));
+    L.forEach(([carta, cs]) => (carta.productos || []).forEach(p => { const c = cs[p.id]; if (c && c.coste != null && !m.has(norm(p.nombre))) m.set(norm(p.nombre), c.coste); }));
     costePorNombre = m;
   }
   const costeDe = nombre => { const k = norm(nombre); if (costePorNombre.has(k)) return costePorNombre.get(k);

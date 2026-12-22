@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Admin · Órale Padre</title>
 <meta name="theme-color" content="#FFFFFF">
+<script src="tema.js?v=202612221300"></script>
 <link rel="icon" href="/img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +14,8 @@
 <link rel="stylesheet" href="admin.css?v=202612170933">
 <link rel="stylesheet" href="/pedir/estilo.css?v=202612170933">
 <link rel="stylesheet" href="admin-extra.css?v=202612170933">
-<link rel="stylesheet" href="admin-nuevo.css?v=202612221900">
+<link rel="stylesheet" href="admin-nuevo.css?v=202612221300">
+<link rel="stylesheet" href="futuro.css?v=202612221300">
 </head>
 <body>
 
@@ -29,7 +31,7 @@
   </form>
 </section>
 
-<dialog id="a-busca" aria-label="Buscar"><div class="bq"><label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4"/></svg><input id="a-busca-q" type="text" role="combobox" aria-expanded="true" aria-controls="a-busca-l" placeholder="¿Qué quieres hacer? precio, horario, caja, Uber…" autocomplete="off" aria-label="Buscar una sección o una tarea"></label><ul id="a-busca-l" role="listbox" aria-label="Resultados"></ul></div></dialog>
+<dialog id="a-busca" aria-label="Buscar"><div class="bq"><label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4"/></svg><input id="a-busca-q" type="text" role="combobox" aria-expanded="true" aria-controls="a-busca-l" placeholder="Pregunta o busca: ¿cuánto vendimos ayer en Uber?" autocomplete="off" aria-label="Buscar una sección o una tarea"></label><div id="a-busca-r" aria-live="polite"></div><ul id="a-busca-l" role="listbox" aria-label="Resultados"></ul></div></dialog>
 
 <div class="app" id="vista-app" hidden>
   <aside class="lateral">
@@ -74,6 +76,7 @@
     <div class="lat-pie">
       <a href="/tpv/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><span>Abrir TPV</span></a>
       <a href="/comandas/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg><span>Abrir comandas</span></a>
+      <button type="button" data-tema-btn class="lat-tema"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.500 8.5 0 019.5 4 8.500 8.500 0 1020 14.5z"/></svg><span>Claro o noche</span></button>
       <button type="button" id="a-salir-m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Salir</span></button>
     </div>
   </aside>
@@ -85,6 +88,7 @@
     <span class="demo" id="a-demo" hidden>DEMO</span>
     <div class="topbar-der">
       <button type="button" class="b b-mini top-busca" data-buscar aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4"/></svg></button>
+      <button type="button" class="b b-mini a-tema" data-tema-btn aria-label="Cambiar entre claro y noche"><svg class="t-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.500 8.5 0 019.5 4 8.500 8.500 0 1020 14.5z"/></svg><svg class="t-sol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg></button>
       <span class="usuario" id="a-usuario"></span>
       <a class="b b-mini a-ir a-ir-tpv" href="/tpv/" title="Ir al TPV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg> TPV</a>
       <a class="b b-mini a-ir a-ir-com" href="/comandas/" title="Ir a Comandas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13.9A4 4 0 017 6a5 5 0 0110 0 4 4 0 011 7.9V20H6zM6 17h12"/></svg> Comandas</a>
@@ -252,6 +256,7 @@
   <section class="sec" data-sec="panel" hidden>
     <header class="cab">
       <div><h1>Panel</h1><p id="pn-fecha"></p></div>
+      <button type="button" class="b b-mini" id="a-tele" title="Panel a pantalla completa, para una tele o una tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg> Modo tele</button>
       <div class="cab-acc periodo" role="group" aria-label="Periodo">
         <button class="b b-mini" type="button" data-prng="hoy">Hoy</button>
         <button class="b b-mini" type="button" data-prng="ayer">Ayer</button>
@@ -264,6 +269,19 @@
       </div>
     </header>
     <div class="pn-avisos" id="pn-avisos" aria-live="polite"></div>
+    <div class="ph" id="pn-portada">
+      <i class="ph-luz" aria-hidden="true"></i><img class="ph-calavera" src="/img/logo.png" alt="" aria-hidden="true">
+      <div class="ph-cab">
+        <div class="ph-cifra"><small id="pn-h-tit">Ventas totales</small><b id="pn-h-num" data-v="0">—</b><div class="ph-sub"><u class="pk-comp" id="pn-h-comp"></u><span id="pn-h-sub"></span></div></div>
+        <div id="pn-h-anillo" class="ph-anillo" hidden></div>
+        <a class="ph-ir" href="#analisis">Ver análisis →</a>
+      </div>
+      <div class="ph-zona" id="pn-zona"><div class="ph-graf" id="pn-graf"></div>
+        <input type="range" id="pn-viaje" min="0" max="1" value="1" step="1" aria-label="Moverse por el periodo" hidden></div>
+      <div class="ph-abajo"><button type="button" class="ph-play" id="pn-play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span></span></button><p class="ph-pie" id="pn-h-pie"></p></div>
+      <div class="pcs" id="pn-canales"></div>
+    </div>
+    <p class="nota pn-comp" id="pn-comp" aria-live="polite"></p>
     <nav id="pn-rapidas" aria-label="Acciones rápidas">
         <a href="#carta"><i class="ra-ico ra-oro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></svg></i><span>Agotados y precios</span></a>
         <a href="#local" data-foco="#l-horario"><i class="ra-ico ra-azul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2"/></svg></i><span>Horario</span></a>
@@ -274,17 +292,6 @@
         <a href="#usuarios" data-foco="#eq-pines"><i class="ra-ico ra-violeta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 11-3.9 4.9L3 20v-3h3v-3h3l1.1-1.1A4 4 0 0115 7zM16 8h.01"/></svg></i><span>PIN del equipo</span></a>
         <a href="#usuarios" data-foco="#rc-email"><i class="ra-ico ra-violeta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 11-3.9 4.9L3 20v-3h3v-3h3l1.1-1.1A4 4 0 0115 7zM16 8h.01"/></svg></i><span>Contraseña nueva</span></a>
         </nav>
-    <div class="ph" id="pn-portada">
-      <div class="ph-cab">
-        <div class="ph-cifra"><small id="pn-h-tit">Ventas totales</small><b id="pn-h-num" data-v="0">—</b><div class="ph-sub"><u class="pk-comp" id="pn-h-comp"></u><span id="pn-h-sub"></span></div></div>
-        <div id="pn-h-anillo" class="ph-anillo" hidden></div>
-        <a class="ph-ir" href="#analisis">Ver análisis →</a>
-      </div>
-      <div class="ph-graf" id="pn-graf"></div>
-      <p class="ph-pie" id="pn-h-pie"></p>
-      <div class="pcs" id="pn-canales"></div>
-    </div>
-    <p class="nota pn-comp" id="pn-comp" aria-live="polite"></p>
     <div class="pks" id="pn-kpis"></div>
     <div class="pn-dest" id="pn-dest"></div>
     <div class="panel" id="pn-porlocal"><h2>Por local</h2><div class="pls" id="pn-locales"></div></div>
@@ -401,7 +408,7 @@
       <div class="cab-acc">
         <a class="b" id="c-ver-digital" href="#" target="_blank" rel="noopener">Ver carta digital</a>
         <button class="b" type="button" id="c-qr" title="QR para VER la carta en el móvil">QR ver carta</button>
-        <button class="b b-ok" type="button" id="c-qr-pedir" title="QR que lleva a la carta para PEDIR desde el móvil (para recoger)">🖨 QR para pedir</button>
+        <button class="b b-ok" type="button" id="c-qr-pedir" title="QR que lleva a la carta para PEDIR desde el móvil (para recoger)">QR para pedir</button>
         <span class="sucio" id="c-sucio" hidden>Cambios sin publicar</span>
         <button class="b" type="button" id="c-descartar" disabled>Descartar</button>
         <button class="b b-ok" type="button" id="c-publicar" disabled>Publicar carta</button>
@@ -579,7 +586,7 @@
     <div id="rc-vistazo"></div>
     <div id="rc-agente"></div>
     <div id="rc-top"></div>
-    <div class="rc-barra"><input type="search" id="rc-q" placeholder="🔍 Buscar: bebida, Glovo, precio, reseñas…" autocomplete="off"><div class="rc-areas" id="rc-areas"></div></div>
+    <div class="rc-barra"><input type="search" id="rc-q" placeholder="Buscar: bebida, Glovo, precio, reseñas…" autocomplete="off"><div class="rc-areas" id="rc-areas"></div></div>
     <div id="rc-prioridad"></div>
     <div id="rc-cuerpo"></div>
     <div id="rc-estudios"></div>
@@ -597,7 +604,7 @@
     <div class="kpis" id="es-kpis"></div>
     <p class="aviso es-aviso" id="es-aviso" hidden></p>
     <div class="pestanas" role="tablist">
-      <button type="button" role="tab" data-estab="resumen" class="activa">📊 Resumen</button>
+      <button type="button" role="tab" data-estab="resumen" class="activa">Resumen</button>
       <button type="button" role="tab" data-estab="carta">Carta de este local</button>
       <button type="button" role="tab" data-estab="recetas">Recetas (app.oralepadre)</button>
     </div>
@@ -829,7 +836,7 @@
     <p class="aviso" id="u-error" role="alert" hidden></p>
     <div class="panel">
       <div class="panel-cab"><h2>Equipo del TPV (entran con PIN)</h2>
-        <div class="botones"><button class="b b-mini b-ok" type="button" id="eq-pines">🔑 Poner PIN a todos</button><button class="b b-mini" type="button" id="eq-nuevo">+ Persona</button>
+        <div class="botones"><button class="b b-mini b-ok" type="button" id="eq-pines">Poner PIN a todos</button><button class="b b-mini" type="button" id="eq-nuevo">+ Persona</button>
           <button class="b b-mini" type="button" id="eq-importar">Importar lista</button></div></div>
       <p class="nota">El TPV de cada local se queda abierto con la cuenta del local y cada persona entra tecleando su PIN: todo lo que hace queda a su nombre. Un empleado necesita el PIN de un encargado para quitar productos o anular cuentas. Los PIN se guardan cifrados: nadie los puede ver, sólo cambiarlos.</p>
       <p class="aviso-ok" id="eq-ok" hidden></p>
@@ -1153,8 +1160,9 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612211200"></script>
-<script src="cache-api.js?v=202612221100"></script>
+<script src="/pedir/api.js?v=202612222000"></script>
+<script src="cache-api.js?v=202612222000"></script>
+<script src="iconos.js?v=202612221300"></script>
 <script src="canales.js?v=202612221000"></script>
 <script src="/pedir/acceso.js?v=202612170933"></script>
 <script src="/pedir/plano.js?v=202612170933"></script>
@@ -1166,14 +1174,14 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="sec-resumen.js?v=202612221000"></script>
 <script src="sec-facturas.js?v=202612170933"></script>
 <script src="sec-carta.js?v=202612170933"></script>
-<script src="sec-escandallos.js?v=202612170933"></script>
-<script src="sec-recomendaciones.js?v=202612221900"></script>
-<script src="sec-analisis.js?v=202612221000"></script>
+<script src="sec-escandallos.js?v=202612221300"></script>
+<script src="sec-recomendaciones.js?v=202612221300"></script>
+<script src="sec-analisis.js?v=202612222000"></script>
 <script src="sec-rentabilidad.js?v=202612221900"></script>
 <script src="sec-gasto.js?v=202612221900"></script>
 <script src="sec-merma.js?v=202612221000"></script>
-<script src="sec-proveedores.js?v=202612170933"></script>
-<script src="sec-marketing.js?v=202612221900"></script>
+<script src="sec-proveedores.js?v=202612221300"></script>
+<script src="sec-marketing.js?v=202612221300"></script>
 <script src="sec-catering.js?v=202612170933"></script>
 <script src="sec-encasa.js?v=202612211800"></script>
 <script src="sec-biblioteca.js?v=202612221000"></script>
@@ -1182,20 +1190,23 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="sec-reservas.js?v=202612170933"></script>
 <script src="sec-clientes.js?v=202612170933"></script>
 <script src="sec-control.js?v=202612170933"></script>
-<script src="claves.js?v=202612221900"></script>
+<script src="claves.js?v=202612221300"></script>
 <script src="datos-diarios.js?v=202612221000"></script>
 <script src="sec-evolucion.js?v=202612221000"></script>
 <script src="sec-salud.js?v=202612221000"></script>
-<script src="sec-panel.js?v=202612221900"></script>
+<script src="sec-panel.js?v=202612221300"></script>
 <script src="moderno.js?v=202612170933"></script>
 <script src="sec-delivery-mes.js?v=202612170933"></script>
-<script src="sec-delivery.js?v=202612221100"></script>
+<script src="sec-delivery.js?v=202612222000"></script>
 <script src="sec-promos.js?v=202612170933"></script>
 <script src="sec-informes.js?v=202612221100"></script>
 <script src="sec-resenas.js?v=202612170933"></script>
 <script src="sec-equipo.js?v=202612170933"></script>
-<script src="navegacion.js?v=202612221100"></script>
-<script src="admin.js?v=202612221000"></script>
+<script src="pregunta.js?v=202612221300"></script>
+<script src="futuro.js?v=202612221300"></script>
+<script src="modo-tele.js?v=202612221300"></script>
+<script src="navegacion.js?v=202612221300"></script>
+<script src="admin.js?v=202612221300"></script>
 <script src="/pedir/guia.js?v=202612221100"></script>
 </body>
 </html>

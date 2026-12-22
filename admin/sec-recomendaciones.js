@@ -328,9 +328,9 @@
   const NIV = { alta: ['Urgente', 'rojo'], media: ['Mejorar', 'ambar'], idea: ['Idea', 'azul'], bien: ['Va bien', 'verde'] };
   const anillo = n => n == null ? '<div class="rc-anillo vacio"><b>—</b></div>'
     : `<div class="rc-anillo ${n >= 80 ? 'bien' : n >= 60 ? 'ojo' : 'mal'}" style="--v:${n}"><b>${n}</b><small>de 100</small></div>`;
-  const ICONOS = { Ventas: '📈', 'Ticket medio': '🧾', Costes: '💶', Carta: '📋', Delivery: '🛵', Reputación: '⭐', Reservas: '📅', Calendario: '🗓️', 'Canal propio': '🌐', Operativa: '⚙️', Datos: '🗂️' };
+  const ICONOS = { Ventas: 'grafica', 'Ticket medio': 'ticket', Costes: 'euro', Carta: 'carta', Delivery: 'moto', Reputación: 'estrella', Reservas: 'dia', Calendario: 'dia', 'Canal propio': 'web', Operativa: 'ajuste', Datos: 'grafica' };
   const areaBase = a => String(a || '').split(' · ')[0];
-  const icono = a => ICONOS[areaBase(a)] || '💡';
+  const icono = a => window.OP.ico(ICONOS[areaBase(a)]);
   const ORDEN = { alta: 0, media: 1, idea: 2, bien: 3 };
   const esHecha = (local, r) => !!(hechas()[local] || {})[r.id];
   const visible = r => (!filtro || r.nivel === filtro) && (!AREA || areaBase(r.area) === AREA) && (!Q || (r.titulo + ' ' + r.dato + ' ' + r.area + ' ' + (r.porque || '')).toLowerCase().includes(Q));
@@ -348,15 +348,15 @@
   }
   function resumenLocal(local, A) {
     const k = A.k; const var_ = k.totalPrev ? pc(k.total - k.totalPrev, k.totalPrev) : null;
-    const chip = (t, v, cls = '', ico = '') => `<div class="rc-chip ${cls}"><small>${ico} ${t}</small><b>${v}</b></div>`;
+    const chip = (t, v, cls = '', ico = '') => `<div class="rc-chip ${cls}"><small>${window.OP.ico(ico)} ${t}</small><b>${v}</b></div>`;
     return `<div class="rc-resumen">${anillo(A.nota)}
       <div class="rc-chips">
-        ${chip(`Ventas ${DIASN} días`, euros(k.total), '', '💰')}
-        ${chip('Frente al periodo anterior', var_ == null ? '—' : (var_ >= 0 ? '▲ +' : '▼ ') + p1(var_) + ' %', var_ == null ? '' : var_ <= -10 ? 'mal' : var_ >= 5 ? 'bien' : '', '📈')}
-        ${chip('Food cost real', k.fc == null ? '—' : p1(k.fc) + ' %', k.fc == null ? '' : k.fc > 33 ? 'mal' : k.fc > 30 ? 'ojo' : 'bien', '💶')}
-        ${chip('Ticket medio', k.nT ? euros(Math.round(k.tm)) : '—', '', '🧾')}
-        ${chip('Tickets con bebida', k.bebida == null ? '—' : Math.round(k.bebida) + ' %', k.bebida == null ? '' : k.bebida < 60 ? 'ojo' : 'bien', '🥤')}
-        ${chip('Peso del delivery', k.dep == null ? '—' : Math.round(k.dep) + ' %', k.dep != null && k.dep > 40 ? 'ojo' : '', '🛵')}
+        ${chip(`Ventas ${DIASN} días`, euros(k.total), '', 'euro')}
+        ${chip('Frente al periodo anterior', var_ == null ? '—' : (var_ >= 0 ? '▲ +' : '▼ ') + p1(var_) + ' %', var_ == null ? '' : var_ <= -10 ? 'mal' : var_ >= 5 ? 'bien' : '', 'grafica')}
+        ${chip('Food cost real', k.fc == null ? '—' : p1(k.fc) + ' %', k.fc == null ? '' : k.fc > 33 ? 'mal' : k.fc > 30 ? 'ojo' : 'bien', 'carta')}
+        ${chip('Ticket medio', k.nT ? euros(Math.round(k.tm)) : '—', '', 'ticket')}
+        ${chip('Tickets con bebida', k.bebida == null ? '—' : Math.round(k.bebida) + ' %', k.bebida == null ? '' : k.bebida < 60 ? 'ojo' : 'bien', 'vaso')}
+        ${chip('Peso del delivery', k.dep == null ? '—' : Math.round(k.dep) + ' %', k.dep != null && k.dep > 40 ? 'ojo' : '', 'moto')}
       </div></div>`;
   }
   function bloque(local, A, conNombre) {
@@ -365,7 +365,7 @@
     const bien = filtro === 'bien' ? [] : vis.filter(r => r.nivel === 'bien'), hech = vis.filter(r => r.nivel !== 'bien' && esHecha(local, r));
     const sub = (t, L) => L.length ? `<details class="rc-sub"><summary>${t} <em>${L.length}</em></summary><div class="rc-lista">${L.map(r => tarjeta(local, r)).join('')}</div></details>` : '';
     const arriba = !conNombre && TOP3.size ? pend.filter(r => !TOP3.has(r.id)) : pend;
-    const cuerpo = `${resumenLocal(local, A)}<div class="rc-lista">${arriba.map(r => tarjeta(local, r)).join('') || '<p class="nota rc-vacio">🎉 Nada pendiente con este filtro.</p>'}</div>${sub('✅ Lo que va bien', bien)}${sub('✓ Hechas', hech)}`;
+    const cuerpo = `${resumenLocal(local, A)}<div class="rc-lista">${arriba.map(r => tarjeta(local, r)).join('') || '<p class="nota rc-vacio">Nada pendiente con este filtro.</p>'}</div>${sub('Lo que va bien', bien)}${sub('✓ Hechas', hech)}`;
     if (!conNombre) return cuerpo;
     const n = t => A.recs.filter(r => r.nivel === t && !esHecha(local, r)).length;
     return `<details class="rc-local" data-rclocal="${esc(local)}"><summary>${anillo(A.nota).replace('rc-anillo', 'rc-anillo rc-anillo-mini')}<div><b>${esc(nombreLocal(local))}</b>
@@ -377,25 +377,25 @@
     const acc = todas.filter(r => r.nivel !== 'bien'), hech = acc.filter(r => esHecha(r.local, r)).length;
     const notas = ids.map(id => cache[id] && cache[id].nota).filter(n => n != null); const media = notas.length ? Math.round(notas.reduce((s, n) => s + n, 0) / notas.length) : null;
     const pend = t => todas.filter(r => r.nivel === t && (t === 'bien' || !esHecha(r.local, r))).length;
-    const tile = (t, ico, txt, sub) => `<button type="button" class="rc-tile rc-tile-${t || 'todas'} ${filtro === t ? 'activa' : ''}" data-rcfiltro="${t}"><span>${ico}</span><b>${t ? pend(t) : acc.length - hech}</b><small>${txt}</small><i>${sub}</i></button>`;
+    const tile = (t, ico, txt, sub) => `<button type="button" class="rc-tile rc-tile-${t || 'todas'} ${filtro === t ? 'activa' : ''}" data-rcfiltro="${t}"><span>${window.OP.ico(ico)}</span><b>${t ? pend(t) : acc.length - hech}</b><small>${txt}</small><i>${sub}</i></button>`;
     const pctH = acc.length ? Math.round(hech * 100 / acc.length) : 0;
     $('#rc-top').innerHTML = `<div class="rc-hero">${anillo(media)}<div class="rc-hero-txt"><small>${LOCAL === '*' ? 'Nota media de los locales' : 'Nota del local'}</small>
-        <b>${media == null ? 'Sin datos suficientes' : media >= 80 ? 'Va muy bien 💪' : media >= 60 ? 'Bien, con cosas que mejorar' : 'Hay que ponerse con ello'}</b>
+        <b>${media == null ? 'Sin datos suficientes' : media >= 80 ? 'Va muy bien' : media >= 60 ? 'Bien, con cosas que mejorar' : 'Hay que ponerse con ello'}</b>
         <div class="rc-prog"><i style="width:${pctH}%"></i></div><span>${hech} de ${acc.length} recomendaciones hechas · ${pctH} %</span></div>
-      <div class="rc-tiles">${tile('', '📋', 'Por hacer', 'todas')}${tile('alta', '🔥', 'Urgentes', 'primero')}${tile('media', '🛠️', 'A mejorar', 'esta semana')}${tile('idea', '💡', 'Ideas', 'cuando haya tiempo')}${tile('bien', '✅', 'Va bien', 'mantener')}</div></div>`;
+      <div class="rc-tiles">${tile('', 'carta', 'Por hacer', 'todas')}${tile('alta', 'fuego', 'Urgentes', 'primero')}${tile('media', 'herramienta', 'A mejorar', 'esta semana')}${tile('idea', 'idea', 'Ideas', 'cuando haya tiempo')}${tile('bien', 'bien', 'Va bien', 'mantener')}</div></div>`;
     const areas = {}; todas.forEach(r => { const a = areaBase(r.area); areas[a] = (areas[a] || 0) + (r.nivel !== 'bien' && !esHecha(r.local, r) ? 1 : 0); });
     $('#rc-areas').innerHTML = `<button type="button" class="rc-area-chip ${!AREA ? 'activa' : ''}" data-rcarea="">Todas las áreas</button>` +
       Object.entries(areas).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<button type="button" class="rc-area-chip ${AREA === a ? 'activa' : ''}" data-rcarea="${esc(a)}">${icono(a)} ${esc(a)}${n ? ` <em>${n}</em>` : ''}</button>`).join('');
     const top = todas.filter(r => r.nivel !== 'bien' && !esHecha(r.local, r) && visible(r)).sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel]).slice(0, 3);
     const hayTop = top.length && acc.length - hech > 3 && !filtro && !Q; TOP3 = new Set(hayTop && LOCAL !== '*' ? top.map(r => r.id) : []);
-    $('#rc-prioridad').innerHTML = hayTop ? `<h2 class="rc-h">🎯 Empieza por aquí</h2><div class="rc-lista rc-top3">${top.map(r => tarjeta(r.local, r, LOCAL === '*')).join('')}</div>` : '';
+    $('#rc-prioridad').innerHTML = hayTop ? `<h2 class="rc-h">Empieza por aquí</h2><div class="rc-lista rc-top3">${top.map(r => tarjeta(r.local, r, LOCAL === '*')).join('')}</div>` : '';
   }
   function pinta() {
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL]; i0 = 0;
     document.querySelectorAll('[data-rcdias]').forEach(b => b.classList.toggle('b-ok', +b.dataset.rcdias === DIASN));
     const abiertos = new Set([...document.querySelectorAll('.rc-local[open]')].map(x => x.dataset.rclocal));
     cabecera(ids);
-    $('#rc-cuerpo').innerHTML = (LOCAL === '*' ? '<h2 class="rc-h">🏪 Por local</h2>' : '') + ids.map(id => cache[id] ? bloque(id, cache[id], LOCAL === '*') : '').join('');
+    $('#rc-cuerpo').innerHTML = (LOCAL === '*' ? '<h2 class="rc-h">Por local</h2>' : '') + ids.map(id => cache[id] ? bloque(id, cache[id], LOCAL === '*') : '').join('');
     abiertos.forEach(id => { const el = document.querySelector(`.rc-local[data-rclocal="${id}"]`); if (el) el.open = true; });
   }
   // Lo que ha dejado hoy (o el último día) el agente que cruza todos los datos.

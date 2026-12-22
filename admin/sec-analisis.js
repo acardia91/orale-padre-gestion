@@ -18,9 +18,11 @@
   let LOCAL, LOCALES = [], vista = 'meses', mes = iso(new Date()).slice(0, 7), PCT = 30, COM = { uber: 30, glovo: 30 }, costePorNombre = null, B = [], tabla = false;
 
   async function cargaCostes(ids) {
-    if (costePorNombre) return; costePorNombre = new Map();
-    await Promise.all(ids.map(async id => { try { const [carta, cs] = await Promise.all([api.carta(id), api.costes(id)]);
-      (carta.productos || []).forEach(p => { const c = cs[p.id]; if (c && c.coste != null && !costePorNombre.has(norm(p.nombre))) costePorNombre.set(norm(p.nombre), c.coste); }); } catch (e) {} }));
+    if (costePorNombre) return; const m = new Map();
+    // Siempre en el mismo orden de locales: antes mandaba el que respondía primero y el coste bailaba.
+    const L = await Promise.all(ids.map(id => Promise.all([api.carta(id), api.costes(id)]).catch(() => [{}, {}])));
+    L.forEach(([carta, cs]) => (carta.productos || []).forEach(p => { const c = cs[p.id]; if (c && c.coste != null && !m.has(norm(p.nombre))) m.set(norm(p.nombre), c.coste); }));
+    costePorNombre = m;
   }
   const costeDe = nombre => { const k = norm(nombre).replace(/^(burro|burrito) /, ''); if (!k) return null;
     for (const [n, c] of costePorNombre) { const m = n.replace(/^(burro|burrito) /, ''); if (m === k) return c; }

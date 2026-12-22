@@ -77,7 +77,7 @@
       (CANAL !== 'local' && PC ? `<small class="nota">${esc(window.OP.textoRecargo(PC))}. ≈ = precio estimado con ese recargo (sin ventas de ese producto).</small>` : '');
     const des = F.filter(f => f.desfase).length;
     $('#es-aviso').hidden = !des;
-    $('#es-aviso').innerHTML = des ? `⚠️ ${des} producto${des > 1 ? 's tienen' : ' tiene'} un coste distinto al de su receta actual (la receta ha cambiado en app.oralepadre). <button class="b b-mini" type="button" id="es-actualizar">Actualizar con la receta</button>` : '';
+    $('#es-aviso').innerHTML = des ? `${des} producto${des > 1 ? 's tienen' : ' tiene'} un coste distinto al de su receta actual (la receta ha cambiado en app.oralepadre). <button class="b b-mini" type="button" id="es-actualizar">Actualizar con la receta</button>` : '';
     document.querySelectorAll('[data-estab]').forEach(b => b.classList.toggle('activa', b.dataset.estab === vista));
     $('#es-carta').hidden = vista !== 'carta'; $('#es-recetas').hidden = vista !== 'recetas'; $('#es-resumen').hidden = vista !== 'resumen';
     if (vista === 'carta') pintaCarta(F); else if (vista === 'recetas') pintaRecetas(); else pintaResumen(F);
@@ -108,12 +108,12 @@
         <p class="nota">La rayita marca el 30 %.</p></div>
     </div>
     <div class="es-dash es-dash-3">
-      <div class="panel"><h2>🔺 Revisar precio o ración</h2><p class="nota">Food cost por encima del 32 %. A la derecha, el precio que lo dejaría en el 30 %.</p>
-        <div class="es-items">${caros.map(f => item(f, `<em class="es-fc" style="background:${col(f.fc)}">${num(f.fc, 1)} %</em><strong>→ ${euros(obj(f))}</strong>`)).join('') || '<p class="nota">🎉 Ningún producto pasa del 32 %.</p>'}</div></div>
-      <div class="panel"><h2>💰 Los que más dejan</h2><p class="nota">Margen por unidad sin IVA: los que conviene empujar.</p>
+      <div class="panel"><h2>Revisar precio o ración</h2><p class="nota">Food cost por encima del 32 %. A la derecha, el precio que lo dejaría en el 30 %.</p>
+        <div class="es-items">${caros.map(f => item(f, `<em class="es-fc" style="background:${col(f.fc)}">${num(f.fc, 1)} %</em><strong>→ ${euros(obj(f))}</strong>`)).join('') || '<p class="nota">Ningún producto pasa del 32 %.</p>'}</div></div>
+      <div class="panel"><h2>Los que más dejan</h2><p class="nota">Margen por unidad sin IVA: los que conviene empujar.</p>
         <div class="es-items">${dejan.map(f => item(f, `<em class="es-fc" style="background:${col(f.fc)}">${num(f.fc, 1)} %</em><strong>${euros(f.margen)}</strong>`)).join('')}</div></div>
-      <div class="panel"><h2>📝 Falta su coste</h2><p class="nota">${sin.length} producto${sin.length === 1 ? '' : 's'} se estiman al ${PCT} %. Toca uno para ponerle receta o coste.</p>
-        <div class="es-chips">${sin.slice(0, 18).map(f => `<button type="button" class="es-chip" data-esir="${esc(f.p.id)}">${esc(f.p.nombre)}</button>`).join('')}${sin.length > 18 ? `<button type="button" class="es-chip es-chip-mas">+${sin.length - 18} más</button>` : ''}${!sin.length ? '<p class="nota">🎉 Todo tiene coste.</p>' : ''}</div></div>
+      <div class="panel"><h2>Falta su coste</h2><p class="nota">${sin.length} producto${sin.length === 1 ? '' : 's'} se estiman al ${PCT} %. Toca uno para ponerle receta o coste.</p>
+        <div class="es-chips">${sin.slice(0, 18).map(f => `<button type="button" class="es-chip" data-esir="${esc(f.p.id)}">${esc(f.p.nombre)}</button>`).join('')}${sin.length > 18 ? `<button type="button" class="es-chip es-chip-mas">+${sin.length - 18} más</button>` : ''}${!sin.length ? '<p class="nota">Todo tiene coste.</p>' : ''}</div></div>
     </div>`;
   }
 

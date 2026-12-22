@@ -11,6 +11,8 @@
   const pct = (a, b) => b ? Math.round(a * 1000 / b) / 10 : 0;
   const eurK = c => Math.abs(c) >= 1000000 ? (c / 100000).toFixed(1).replace('.', ',') + ' k€' : euros(c);
   const DELIV_LOCALES = { 'san-luis': 'San Luis', remedios: 'Los Remedios', 'sevilla-este': 'Sevilla Este', tomares: 'Tomares' };
+  const claveObj = l => l + '|' + new Date().toLocaleDateString('sv-SE').slice(0, 7), objs = () => { try { return JSON.parse(localStorage.getItem('op-objetivo') || '{}'); } catch (e) { return {}; } };
+  window.OP.objetivo = { lee: l => objs()[claveObj(l)] || 0, pon(l, v) { const o = objs(); if (v > 0) o[claveObj(l)] = v; else delete o[claveObj(l)]; try { localStorage.setItem('op-objetivo', JSON.stringify(o)); } catch (e) {} } };
   let LOCAL, LOCALES = [], rango = 'ayer', PCT_SIN = 30, iniciado = false;  // Uber/Glovo y Last App llegan al día siguiente: se abre en «Ayer» (Tomares, con TPV propio, en «Hoy» desde las 13 h)
   // Nombre «limpio» para emparejar productos de Uber/Glovo con la carta: sin tildes, sin «Burro», sin lo que va tras «·» o entre paréntesis.
   const clavePr = t => String(t || '').split('·')[0].replace(/\(.*?\)/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -174,7 +176,7 @@
     $('#pn-kpis').innerHTML =
       k('pk-coste ' + nivel, 'Gasto en producto', euros(gasto), base ? `<em>${String(fc).replace('.', ',')} %</em> de lo vendido sin IVA${dBase ? ` (delivery ${String(pct(dGasto, dBase)).replace('.', ',')} %)` : ''}${estimado ? ` · ${euros(estimado)} estimado al ${PCT_SIN} %` : ''}` : 'Sin ventas con detalle de productos',
         base ? `<div class="pk-medidor"><i style="width:${Math.min(100, fc * 2)}%"></i><u style="left:60%" title="30 %"></u></div>` : '') +
-      k('', 'Margen bruto', euros(margen), base ? `${String(pct(margen, base)).replace('.', ',')} % sobre ventas sin IVA` : '', base ? `<div class="cv-partes" data-tt="Producto ${euros(gasto)} · Margen ${euros(margen)}"><i style="flex:${Math.max(0, margen)};background:var(--nopal)"></i><i style="flex:${gasto};background:#D9CFC6"></i></div>` : '') +
+      k('', 'Margen bruto', euros(margen), base ? `${String(pct(margen, base)).replace('.', ',')} % sobre ventas sin IVA` : '', base ? `<div class="cv-partes" data-tt="Producto ${euros(gasto)} · Margen ${euros(margen)}"><i style="flex:${Math.max(0, margen)};background:var(--nopal)"></i><i style="flex:${gasto};background:var(--resto)"></i></div>` : '') +
       k('', 'Ticket medio del local', tickets ? euros(Math.round(ventas / tickets)) : '—', tickets ? `${tickets} tickets en sala y web` : 'Sin tickets todavía', '<div class="pn-spark" data-spark="tm"></div>') +
       k('', 'Tickets y pedidos', String(tickets + dPedidos), `${tickets} en el local · ${dPlat.uber.pedidos} Uber · ${dPlat.glovo.pedidos} Glovo`, '<div class="pn-spark" data-spark="n"></div>');
 
@@ -233,16 +235,15 @@
           <td><div class="mini-barra"><i style="width:${p.ventas * 100 / maxP}%"></i></div></td></tr>`; }).join('') + '</tbody>'
       : '<tbody><tr><td class="nota">Todavía no hay productos vendidos en este periodo.</td></tr></tbody>';
     // ── Destacados: lo más interesante del periodo, de un vistazo ──
-    { const D = []; const d = (ico, t, v, sub, cls = '', ir = '') => D.push(`<${ir ? `a href="${ir}"` : 'div'} class="pd ${cls}"><span>${ico}</span><div><small>${t}</small><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div></${ir ? 'a' : 'div'}>`);
-      if (top[0]) d('⭐', 'Producto estrella', esc(top[0].nombre), `${Math.round(top[0].uds)} uds · ${euros(top[0].ventas)}`, '', '#marketing');
+    { const D = []; const d = (ico, t, v, sub, cls = '', ir = '') => D.push(`<${ir ? `a href="${ir}"` : 'div'} class="pd ${cls}"><span>${OP.ico(ico)}</span><div><small>${t}</small><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div></${ir ? 'a' : 'div'}>`);
+      if (top[0]) d('estrella', 'Producto estrella', esc(top[0].nombre), `${Math.round(top[0].uds)} uds · ${euros(top[0].ventas)}`, '', '#marketing');
       const mg = [...prods.values()].filter(p => p.conCoste && p.uds >= 3).sort((a, b) => (b.ventas / 1.1 - b.gasto) - (a.ventas / 1.1 - a.gasto))[0];
-      if (mg && (!top[0] || mg.nombre !== top[0].nombre)) d('💎', 'El que más margen deja', esc(mg.nombre), `${euros(Math.round(mg.ventas / 1.1 - mg.gasto))} de margen sin IVA`, '', '#gasto');
-      if (locs.length > 1) d('🏆', 'Local que más vende', esc(nombreLocal(locs[0][0])), euros(locs[0][1].ventas + locs[0][1].delivery));
+      if (mg && (!top[0] || mg.nombre !== top[0].nombre)) d('joya', 'El que más margen deja', esc(mg.nombre), `${euros(Math.round(mg.ventas / 1.1 - mg.gasto))} de margen sin IVA`, '', '#gasto');
+      if (locs.length > 1) d('copa', 'Local que más vende', esc(nombreLocal(locs[0][0])), euros(locs[0][1].ventas + locs[0][1].delivery));
       if (!unDia && claves.length > 2) { const m = claves.map(c => [c, (serie[c] || {}).propio + ((serie[c] || {}).delivery || 0)]).sort((a, b) => b[1] - a[1])[0];
-        if (m && m[1]) d('📅', 'Mejor día', new Date(m[0] + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }), euros(m[1])); }
-      if (total) d('🛵', 'Peso del delivery', Math.round(dVentas * 100 / total) + ' %', `${dPedidos} pedidos en Uber y Glovo`, dVentas * 100 / total > 45 ? 'ojo' : '', '#delivery');
-      if (base) d(fc > 33 ? '⚠️' : '✅', 'Food cost', String(fc).replace('.', ',') + ' %', fc > 33 ? 'Por encima de lo sano: revisa Gasto en producto' : fc > 30 ? 'Vigílalo: objetivo 30 %' : 'En buen nivel', fc > 33 ? 'mal' : fc > 30 ? 'ojo' : 'bien', '#gasto');
-      $('#pn-dest').innerHTML = D.length ? `<h2 class="pd-tit">✨ Lo destacado</h2><div class="pds">${D.join('')}</div>` : ''; }
+        if (m && m[1]) d('dia', 'Mejor día', new Date(m[0] + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }), euros(m[1])); }
+      if (total) d('moto', 'Peso del delivery', Math.round(dVentas * 100 / total) + ' %', `${dPedidos} pedidos en Uber y Glovo`, dVentas * 100 / total > 45 ? 'ojo' : '', '#delivery');
+      $('#pn-dest').innerHTML = D.length ? `<h2 class="pd-tit">Lo destacado</h2><div class="pds">${D.join('')}</div>` : ''; }
     $('#pn-sincoste').hidden = !sinCoste;
     $('#pn-sincoste').innerHTML = `Hay <b>${euros(sinCoste)}</b> vendidos sin escandallo (bebidas, combos, productos nuevos${imp ? ' y las ventas de Last App, que llegan sin detalle' : ''}). Su coste se <b>estima al ${PCT_SIN} %</b> de la venta sin IVA (${euros(estimado)}); se cambia en Delivery → Ajustes. Para que sea exacto, pon el coste en <a href="#carta">Carta y productos</a>.`;
 
@@ -266,19 +267,20 @@
     const nor = c => P.normal && P.normal.h ? cs.reduce((s, x) => s + ((P.normal.h[+c < 5 ? +c + 24 : +c] || {})[x] || 0), 0) : 0;
     const max = Math.max(1, ...P.claves.map(c => Math.max(tot(c), nor(c)))), cifra = solo === 'local' ? P.ventas : solo ? P[solo] : P.total;
     $('#pn-h-tit').textContent = solo ? 'Ventas en ' + NC[solo] : 'Ventas totales';
-    cuenta($('#pn-h-num'), cifra);
+    rueda($('#pn-h-num'), euros(cifra)); P.cifra = cifra;
     const mejor = P.claves.filter(tot).sort((a, b) => tot(b) - tot(a))[0], et = c => P.unDia ? +c + ' h' : new Date(c + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-    $('#pn-h-sub').textContent = `${solo === 'local' ? P.tickets + ' tickets' : solo ? '' : (P.tickets + P.pedidos) + ' tickets y pedidos'}${mejor ? `${solo && solo !== 'local' ? 'lo' : ' · lo'} más fuerte, ${P.unDia ? 'a las ' + et(mejor) : 'el ' + et(mejor)} (${euros(tot(mejor))})` : ''}`;
+    $('#pn-h-sub').textContent = P.sub = `${solo === 'local' ? P.tickets + ' tickets' : solo ? '' : (P.tickets + P.pedidos) + ' tickets y pedidos'}${mejor ? `${solo && solo !== 'local' ? 'lo' : ' · lo'} más fuerte, ${P.unDia ? 'a las ' + et(mejor) : 'el ' + et(mejor)} (${euros(tot(mejor))})` : ''}`;
     const paso = Math.ceil(P.claves.length / 16);
     $('#pn-graf').innerHTML = P.claves.some(tot) ? P.claves.map((c, i) => { const t = tot(c), n = nor(c), nom = P.unDia ? `De ${+c} a ${(+c + 1) % 24} h` : new Date(c + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
       const tt = `${nom}: ${euros(t)}${cs.length > 1 && t ? ' (' + cs.filter(x => val(c, x)).map(x => NC[x] + ' ' + euros(val(c, x))).join(' · ') + ')' : ''}${n ? ' · lo normal: ' + euros(Math.round(n)) : ''}`;
-      return `<${P.unDia ? 'div' : `button type="button" data-pndia="${c}"`} class="ph-b${c === mejor ? ' top' : ''}" data-tt="${esc(tt)}"${P.unDia ? '' : ` aria-label="${esc(tt)}. Ver este día"`}><span>${n ? `<s style="bottom:${n * 100 / max}%"></s>` : ''}${['glovo', 'uber', 'local'].filter(x => cs.includes(x)).map(x => `<i class="${x}" style="height:${val(c, x) * 100 / max}%"></i>`).join('')}</span><small>${i % paso ? '' : P.unDia ? +c : +c.slice(8)}</small></${P.unDia ? 'div' : 'button'}>`; }).join('') : '<p class="ph-vacio">Sin ventas en este periodo todavía.</p>';
+      return `<${P.unDia ? 'div' : `button type="button" data-pndia="${c}"`} class="ph-b${c === mejor ? ' top' : ''}"${P.unDia ? '' : ` aria-label="${esc(tt)}. Ver este día"`}><span>${n ? `<s style="bottom:${n * 100 / max}%"></s>` : ''}${['glovo', 'uber', 'local'].filter(x => cs.includes(x)).map(x => `<i class="${x}" style="height:${val(c, x) * 100 / max}%"></i>`).join('')}</span><small>${i % paso ? '' : P.unDia ? +c : +c.slice(8)}</small></${P.unDia ? 'div' : 'button'}>`; }).join('') : '<p class="ph-vacio">Sin ventas en este periodo todavía.</p>';
     $('#pn-h-pie').textContent = [P.unDia && P.normal && P.normal.h ? `La raya marca lo normal un ${P.normal.dia}` : P.unDia ? '' : 'Pulsa un día para abrirlo', P.unDia && P.delSinHora > 100 && solo !== 'local' ? `${euros(P.delSinHora)} de delivery sin hora no salen en el gráfico` : ''].filter(Boolean).join(' · ');
     document.querySelectorAll('[data-pncanal]').forEach(b => { const on = b.dataset.pncanal === solo; b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); b.classList.toggle('off', !!solo && !on); });
-    anilloPortada(); chipPortada();
+    anilloPortada(); chipPortada(); preparaViaje();
   }
   // Anillo: un día, frente a lo normal ese día de la semana; un periodo, frente al anterior.
   function anilloPortada() {
+    if (hasta != null) return;
     const P = PORT, el = $('#pn-h-anillo'), k = solo || 'total', a = solo === 'local' ? P.ventas : solo ? P[solo] : P.total; let b = 0, txt = '', act = a;
     if (P.unDia && P.normal) { const n = P.normal; b = n.parcial ? (solo && solo !== 'local' ? 0 : n.local) : n[k]; if (n.parcial) act = P.ventas; txt = n.parcial ? `de lo normal un ${n.dia} a esta hora, en el local` : `de un ${n.dia} normal`; }
     else if (!P.unDia && P.ref) { b = P.ref[k]; txt = ('de ' + P.ref.texto).replace(/^de el /, 'del '); }
@@ -286,9 +288,41 @@
     el.className = 'ph-anillo ' + (x >= 100 ? 'bien' : x >= 85 ? 'ojo' : 'mal');
     el.innerHTML = `<div style="--v:${Math.min(100, x)}"><b>${Math.round(x)} %</b></div><p>${esc(txt)}<strong>${dif >= 0 ? '+' : '−'}${euros(Math.abs(Math.round(dif)))}</strong></p>`;
   }
-  // La cifra sube hasta su valor (sin animación si el equipo pide menos movimiento o la pestaña no se ve)
-  function cuenta(el, v) { const a = +el.dataset.v || 0; el.dataset.v = v; const fin = () => { el.textContent = euros(v); }; if (a === v || document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return fin();
-    const t0 = performance.now(), id = el._id = (el._id || 0) + 1; const paso = t => { if (el._id !== id) return; const q = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - q, 3); if (q >= 1) return fin(); el.textContent = euros(Math.round(a + (v - a) * e)); requestAnimationFrame(paso); }; requestAnimationFrame(paso); setTimeout(() => { if (el._id === id) fin(); }, 700); }
+  // Cifras que ruedan, dígito a dígito. El lector de pantalla oye la cifra entera.
+  function rueda(el, txt) { if (el.dataset.t === txt) return; el.dataset.t = txt; el.setAttribute('role', 'img'); el.setAttribute('aria-label', txt); const C = [...txt], H = [...el.children], quieto = document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if (H.length !== C.length || H.some((h, i) => h.classList.contains('rd') !== /\d/.test(C[i]))) { el.innerHTML = C.map(c => /\d/.test(c) ? `<i class="rd" aria-hidden="true"><u>${'0123456789'.split('').map(x => `<s>${x}</s>`).join('')}</u></i>` : `<i class="rs" aria-hidden="true">${c === ' ' || c === '\u00a0' ? '&nbsp;' : c}</i>`).join(''); void el.offsetWidth; }
+    [...el.children].forEach((h, i) => { if (h.classList.contains('rd')) { h.firstChild.style.transition = quieto ? 'none' : ''; h.firstChild.style.setProperty('--n', C[i]); } else h.innerHTML = /\s/.test(C[i]) ? '&nbsp;' : C[i]; }); }
+
+  /* ══ Moverse por el día (o por el periodo): ratón o dedo sobre el gráfico, la barra de debajo o «Revivir» ══
+     Mientras se mueve, la cifra, el anillo y los canales cuentan sólo lo vendido hasta ese momento. */
+  let hasta = null, fijo = null, cinta = 0, arrastre = null;
+  const valC = (c, x) => x === 'local' ? (PORT.serie[c] || {}).propio || 0 : (PORT.serie[c] || {})[x] || 0;
+  const canalesV = () => solo ? [solo] : ['local', 'uber', 'glovo'];
+  const acum = (i, xs) => PORT.claves.slice(0, i + 1).reduce((s, c) => s + xs.reduce((a, x) => a + valC(c, x), 0), 0);
+  function preparaViaje() { const n = PORT.claves.length, hay = PORT.total > 0 && n > 1, r = $('#pn-viaje'), p = $('#pn-play'); para(); hasta = fijo = null; r.hidden = p.hidden = !hay; $('#pn-portada').classList.remove('viaje'); if (!hay) return;
+    r.max = n - 1; r.value = n - 1; r.parentElement.style.setProperty('--n', n); p.querySelector('span').textContent = PORT.unDia ? 'Revivir el día' : 'Revivir el periodo'; luz(n - 1);
+    r.setAttribute('aria-valuetext', 'Todo el periodo'); }
+  const luz = i => $('#pn-portada').style.setProperty('--px', ((i + .5) * 100 / PORT.claves.length).toFixed(1) + '%');
+  function viaja(i) { const P = PORT, n = P.claves.length, r = $('#pn-viaje'); if (i != null && i >= n - 1) i = null; if (i === hasta) return; hasta = i; const cab = $('#pn-portada'), c = P.claves[i]; cab.classList.toggle('viaje', i != null); r.value = i == null ? n - 1 : i;
+    const B = document.querySelectorAll('#pn-graf .ph-b'); B.forEach((b, j) => { b.classList.toggle('fut', i != null && j > i); b.classList.toggle('aqui', j === i); });
+    document.querySelectorAll('[data-pncanal]').forEach(b => { const x = b.querySelector('b'); if (!x.dataset.v) x.dataset.v = x.textContent; x.textContent = i == null ? x.dataset.v : euros(acum(i, [b.dataset.pncanal])); });
+    if (i == null) { luz(n - 1); r.setAttribute('aria-valuetext', 'Todo el periodo'); $('#pn-h-tit').textContent = solo ? 'Ventas en ' + NC[solo] : 'Ventas totales'; rueda($('#pn-h-num'), euros(P.cifra)); $('#pn-h-sub').textContent = P.sub; anilloPortada(); return; }
+    const v = acum(i, canalesV()), et = P.unDia ? `las ${(+c + 1) % 24} h` : new Date(c + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), tr = canalesV().reduce((s, x) => s + valC(c, x), 0);
+    luz(i); $('#pn-h-tit').textContent = `${solo ? NC[solo] + ', hasta' : 'Hasta'} ${P.unDia ? '' : 'el '}${et}`; rueda($('#pn-h-num'), euros(v)); r.setAttribute('aria-valuetext', `Hasta ${et}: ${euros(v)}`);
+    $('#pn-h-sub').textContent = tr ? `${euros(tr)} ${P.unDia ? 'en esa hora' : 'ese día'}${canalesV().length > 1 ? ': ' + canalesV().filter(x => valC(c, x)).map(x => NC[x] + ' ' + euros(valC(c, x))).join(' · ') : ''}` : P.unDia ? 'Nada en esa hora' : 'Nada ese día';
+    const el = $('#pn-h-anillo'), pt = P.cifra ? v * 100 / P.cifra : 0; el.hidden = false; el.className = 'ph-anillo';
+    const nor = P.unDia && P.normal && P.normal.h ? P.claves.slice(0, i + 1).reduce((s, k) => s + canalesV().reduce((a, x) => a + ((P.normal.h[+k < 5 ? +k + 24 : +k] || {})[x] || 0), 0), 0) : 0, dif = v - nor;
+    el.innerHTML = `<div style="--v:${Math.min(100, pt)}"><b>${Math.round(pt)} %</b></div><p>${P.unDia ? 'de todo el día' : 'de todo el periodo'}${nor > 100 ? `<strong>${dif >= 0 ? '+' : '−'}${euros(Math.abs(Math.round(dif)))}</strong>frente a lo normal a esa hora` : ''}</p>`; }
+  function para() { if (!cinta) return; clearInterval(cinta); cinta = 0; const p = $('#pn-play'); p.classList.remove('va'); p.querySelector('path').setAttribute('d', 'M7 4l13 8-13 8z'); p.querySelector('span').textContent = PORT.unDia ? 'Revivir el día' : 'Revivir el periodo'; }
+  $('#pn-play').onclick = () => { if (cinta) { para(); return; } const P = PORT, n = P.claves.length, p = $('#pn-play'); let i = P.claves.findIndex(c => canalesV().some(x => valC(c, x))) - 1; if (fijo != null && fijo < n - 1) i = fijo;
+    p.classList.add('va'); p.querySelector('path').setAttribute('d', 'M7 4v16M17 4v16'); p.querySelector('span').textContent = 'Parar'; fijo = null;
+    const paso = () => { i++; viaja(Math.max(0, i)); if (i >= n - 1) para(); }; cinta = setInterval(paso, Math.max(140, Math.min(650, 7000 / n))); paso(); };
+  $('#pn-viaje').oninput = e => { para(); fijo = +e.target.value; viaja(fijo); };
+  { const g = $('#pn-graf'), idx = e => { const r = g.getBoundingClientRect(); return Math.max(0, Math.min(PORT.claves.length - 1, Math.floor((e.clientX - r.left) * PORT.claves.length / r.width))); };
+    g.addEventListener('pointermove', e => { if (!PORT || !PORT.total || cinta) return; if (e.pointerType === 'mouse') viaja(idx(e)); else if (arrastre) { if (Math.abs(e.clientX - arrastre.x) > 8) arrastre.va = true; if (arrastre.va) { fijo = idx(e); viaja(fijo); } } });
+    g.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') arrastre = { x: e.clientX, va: false }; });
+    g.addEventListener('pointerleave', e => { if (PORT && !cinta && e.pointerType === 'mouse') viaja(fijo); });
+    g.addEventListener('click', e => { if (arrastre && arrastre.va) { e.stopPropagation(); e.preventDefault(); } arrastre = null; }, true); }
 
   /* ══ Lo de debajo: sale de OP.claves (28 días de pedidos y 8 semanas de ventas) y se pinta después de lo principal ══ */
   let tanda = 0, calor = { que: 'eur', canal: '' };
@@ -318,18 +352,30 @@
   function pintaMes(D) {
     const C = OP.claves, M = C.mes(D), hoy = new Date(), nom = d => d.toLocaleDateString('es-ES', { month: 'long' }), mesA = nom(hoy), mesP = nom(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1));
     const el = $('#pn-mes'); if (!M.van) { el.innerHTML = `<div class="panel"><h2>${mesA.charAt(0).toUpperCase() + mesA.slice(1)}</h2><p class="nota">Mañana, con el primer día cerrado, empieza la previsión del mes.</p></div>`; return; }
-    const W = 600, A = 190, n = Math.max(M.dias, M.prevAc.length), top = Math.max(M.fin, M.prev, 1) * 1.06, X = i => (i - 1) * W / (n - 1), Y = v => A - v * A / top, ln = L => L.map(([i, v], j) => (j ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+    const obj = OP.objetivo.lee(LOCAL), W = 600, A = 190, n = Math.max(M.dias, M.prevAc.length), top = Math.max(M.fin, M.prev, obj, 1) * 1.06, X = i => (i - 1) * W / (n - 1), Y = v => A - v * A / top, ln = L => L.map(([i, v], j) => (j ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
     const act = M.act.map((v, i) => [i + 1, v]), pr = M.proy.map((v, i) => [M.van + i, v]), an = M.prevAc.map((v, i) => [i + 1, v]), dif = M.prev ? (M.fin - M.prev) * 100 / M.prev : null;
     const S = D.serie, T = o => o ? o.local.eur + o.uber.eur + o.glovo.eur : 0, ym = iso(hoy).slice(0, 7), dias = Array.from({ length: M.dias }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`), mx = Math.max(1, ...dias.map(k => T(S[k]))), hueco = (new Date(hoy.getFullYear(), hoy.getMonth(), 1).getDay() + 6) % 7;
     el.innerHTML = `<div class="pn-fila pn-fila-mes"><div class="panel"><div class="panel-cab"><div><h2>Cómo acabará ${mesA}</h2><p class="nota">Lo vendido hasta ayer y, para los días que faltan, la media de cada día de la semana en las últimas 8 semanas</p></div></div>
         <div class="mes-cifras"><div><small>Hasta ayer</small><b>${C.eur0(M.hecho)}</b></div><div class="on"><small>Previsión del mes</small><b>${C.eur0(M.fin)}</b>${dif != null ? `<em class="ev-d ${dif > .5 ? 'sube' : dif < -.5 ? 'baja' : 'igual'}">${dif >= 0 ? '▲' : '▼'} ${C.p1(Math.abs(dif))} % frente a ${mesP}</em>` : ''}</div><div><small>${mesP.charAt(0).toUpperCase() + mesP.slice(1)}</small><b>${C.eur0(M.prev)}</b></div></div>
-        <div class="mes-graf"><svg viewBox="0 0 ${W} ${A}" preserveAspectRatio="none" role="img" aria-label="Venta acumulada de ${mesA} frente a ${mesP}"><path d="${ln(act)}L${X(M.van)} ${A}L0 ${A}Z" class="area"/><path d="${ln(an)}" class="ant"/><path d="${ln(pr)}" class="pro"/><path d="${ln(act)}" class="act"/></svg>
+        ${objetivoHtml(M, obj, C, mesA)}
+        <div class="mes-graf"><svg viewBox="0 0 ${W} ${A}" preserveAspectRatio="none" role="img" aria-label="Venta acumulada de ${mesA} frente a ${mesP}"><path d="${ln(act)}L${X(M.van)} ${A}L0 ${A}Z" class="area"/><path d="${ln(an)}" class="ant"/><path d="${ln(pr)}" class="pro"/><path d="${ln(act)}" class="act"/>${obj ? `<path d="M0 ${Y(obj).toFixed(1)}H${W}" class="obj"/>` : ''}</svg>
           <div class="mes-tt">${Array.from({ length: n }, (_, i) => { const a = M.act[i], p = i + 1 > M.van ? M.proy[i + 1 - M.van] : null; return `<i data-tt="Día ${i + 1}: ${a != null ? C.eur0(a) : p != null ? 'previsto ' + C.eur0(p) : '—'}${M.prevAc[i] != null ? ` · ${mesP}: ${C.eur0(M.prevAc[i])}` : ''}"></i>`; }).join('')}</div>
           <div class="mes-eje">${[1, 10, 20, n].map(x => `<span style="left:${(x - 1) * 100 / (n - 1)}%">${x}</span>`).join('')}</div></div>
-        <div class="ev-ley"><span><i style="background:var(--burdeos)"></i>${mesA}</span><span><i class="dis"></i>Previsión</span><span><i style="background:#A89A9D"></i>${mesP}</span></div></div>
-      <div class="panel"><div class="panel-cab"><div><h2>Calendario</h2><p class="nota">Más oscuro, más venta. Pulsa un día para abrirlo.</p></div></div>
-        <div class="cal">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<b>${x}</b>`).join('')}${'<span></span>'.repeat(hueco)}${dias.map((k, i) => { const v = T(S[k]), a = v / mx; return v ? `<button type="button" data-pndia="${k}" class="${PORT.unDia && k === iso(PORT.d) ? 'on' : ''}" style="background:color-mix(in srgb,#7C2430 ${Math.round(10 + a * 90)}%,#FBF3F0);color:${a > .58 ? '#fff' : 'var(--tinta)'}" data-tt="${new Date(k + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}: ${C.eur0(v)}"><span>${i + 1}</span><small>${v >= 100000 ? C.p1(v / 100000) + 'k' : Math.round(v / 100)}</small></button>` : `<div class="no"><span>${i + 1}</span></div>`; }).join('')}</div></div></div>`;
+        <div class="ev-ley"><span><i style="background:var(--burdeos)"></i>${mesA}</span><span><i class="dis"></i>Previsión</span><span><i style="background:var(--gris-d)"></i>${mesP}</span>${obj ? '<span><i style="background:var(--oro)"></i>Objetivo</span>' : ''}</div></div>
+      <div class="panel"><div class="panel-cab"><div><h2>Calendario</h2><p class="nota">Más color, más venta. Pulsa un día para abrirlo.</p></div></div>
+        <div class="cal">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<b>${x}</b>`).join('')}${'<span></span>'.repeat(hueco)}${dias.map((k, i) => { const v = T(S[k]), a = v / mx; return v ? `<button type="button" data-pndia="${k}" class="${PORT.unDia && k === iso(PORT.d) ? 'on' : ''}" style="background:color-mix(in srgb,var(--calor1) ${Math.round(10 + a * 90)}%,var(--calor0));color:${a > .66 ? 'var(--calor-t1)' : 'var(--calor-t0)'}" data-tt="${new Date(k + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}: ${C.eur0(v)}"><span>${i + 1}</span><small>${v >= 100000 ? C.p1(v / 100000) + 'k' : Math.round(v / 100)}</small></button>` : `<div class="no"><span>${i + 1}</span></div>`; }).join('')}</div></div></div>`;
   }
+  // Objetivo del mes: se guarda en este navegador, uno por local (y otro para todos).
+  function objetivoHtml(M, obj, C, mesA) {
+    if (!obj) return `<div class="obj vacio"><button type="button" class="b b-mini" data-objpon>Poner un objetivo para ${mesA}</button><span>Te dirá cuánto hay que vender cada día para llegar.</span></div>`;
+    const quedan = M.dias - M.van, falta = Math.max(0, obj - M.hecho), dia = quedan ? falta / quedan : 0, resto = M.fin - M.hecho, media = quedan ? resto / quedan : 0, p = M.hecho * 100 / obj, pf = Math.min(100, M.fin * 100 / obj);
+    const txt = !falta ? `Conseguido: ya vais ${C.eur0(M.hecho - obj)} por encima.` : !quedan ? `El mes se cerró a ${C.eur0(falta)} del objetivo.` : dia <= media ? `Al ritmo de siempre se llega. Hacen falta <b>${C.eur0(dia)} al día</b> y lo normal estos días son ${C.eur0(media)}.` : `Hacen falta <b>${C.eur0(dia)} al día</b>, ${C.eur0(dia - media)} más de lo normal en los ${quedan} días que quedan.`;
+    return `<div class="obj ${!falta || dia <= media ? 'bien' : dia <= media * 1.15 ? 'ojo' : 'mal'}"><div class="obj-cab"><b>Objetivo: ${C.eur0(obj)}</b><strong>${Math.round(p)} %</strong><button type="button" class="b b-mini" data-objpon>Cambiar</button></div><div class="obj-barra"><u style="width:${pf}%"></u><i style="width:${Math.min(100, p)}%"></i></div><p>${txt}</p></div>`;
+  }
+  $('#pn-mes').addEventListener('click', e => { const b = e.target.closest('[data-objpon]'); if (!b) return; const caja = b.closest('.obj'), v = OP.objetivo.lee(LOCAL);
+    caja.className = 'obj edita'; caja.innerHTML = `<form><label>Objetivo de ventas del mes, con IVA<span class="rt-eur"><input type="number" min="0" step="500" inputmode="numeric" value="${v ? v / 100 : ''}" placeholder="100000"><i>€</i></span></label><button class="b b-mini b-ok">Guardar</button>${v ? '<button type="button" class="b b-mini" data-objquita>Quitar</button>' : ''}</form><span>Se guarda en este navegador, sólo para ti.</span>`;
+    const repinta = () => OP.claves.datos(LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL], 28).then(pintaMes); const f = caja.querySelector('form'), i = f.querySelector('input'); i.focus();
+    f.onsubmit = x => { x.preventDefault(); OP.objetivo.pon(LOCAL, Math.round((+i.value || 0) * 100)); repinta(); }; const q = f.querySelector('[data-objquita]'); if (q) q.onclick = () => { OP.objetivo.pon(LOCAL, 0); repinta(); }; });
   function pintaCalor(D) { const C = OP.claves, b = (g, v, t) => `<button type="button" data-pncal="${g}|${v}" class="${calor[g] === v ? 'activa' : ''}" aria-pressed="${calor[g] === v}">${t}</button>`;
     $('#pn-calor').innerHTML = `<div class="panel-cab"><div><h2>Cuándo se vende</h2><p class="nota">Media por hora de los últimos 28 días</p></div><div class="ev-ctrl"><div class="ev-seg" role="group" aria-label="Qué mirar">${b('que', 'eur', 'Euros')}${b('que', 'n', 'Pedidos')}</div><div class="ev-seg" role="group" aria-label="Canal">${b('canal', '', 'Todo')}${b('canal', 'local', 'Local')}${b('canal', 'uber', 'Uber')}${b('canal', 'glovo', 'Glovo')}</div></div></div>${C.V.calor(C.mapa(D, calor.que, calor.canal), calor.que)}`;
     $('#pn-calor').onclick = e => { const x = e.target.closest('[data-pncal]'); if (!x) return; const [g, v] = x.dataset.pncal.split('|'); calor[g] = v; pintaCalor(D); }; }
@@ -380,9 +426,9 @@
     } catch (e) {}
     const orden = { rojo: 0, ambar: 1, azul: 2 }; L.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
     const ICO = { rojo: '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>', ambar: '<path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 8v4M12 16h.01"/>', azul: '<path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 16v-4M12 8h.01"/>' };
-    $('#pn-avisos').innerHTML = L.length ? `<h2 class="pn-av-tit">Pendiente de revisar <span>${L.length}</span></h2>` + L.map(a => `<div class="pn-av pn-av-${a.nivel}">
+    $('#pn-avisos').innerHTML = L.length ? `<h2 class="pn-av-tit">Pendiente de revisar <span>${L.length}</span></h2>` + (() => { const fila = a => `<div class="pn-av pn-av-${a.nivel}">
       <svg viewBox="0 0 24 24" aria-hidden="true">${ICO[a.nivel]}</svg><span>${esc(a.txt.charAt(0).toUpperCase() + a.txt.slice(1))}</span>
-      <a class="b b-mini" href="${esc(a.href)}"${a.foco ? ` data-foco="${esc(a.foco)}"` : ''}>${a.btn}</a></div>`).join('') : '';
+      <a class="b b-mini" href="${esc(a.href)}"${a.foco ? ` data-foco="${esc(a.foco)}"` : ''}>${a.btn}</a></div>`; return L.slice(0, 2).map(fila).join('') + (L.length > 2 ? `<details class="pn-av-mas"><summary>Ver ${L.length === 3 ? 'otro aviso' : 'otros ' + (L.length - 2) + ' avisos'}</summary>${L.slice(2).map(fila).join('')}</details>` : ''); })() : '';
   }
   document.addEventListener('click', e => {
     const a = e.target.closest('#pn-avisos a[href]'); if (!a) return;

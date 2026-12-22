@@ -41,8 +41,10 @@
     LOCAL = pedido === '*' && enc.length > 1 ? '*' : enc.includes(pedido) ? pedido : (enc.length > 1 ? '*' : enc[0]);
     $('#vista-entrar').hidden = true; $('#vista-app').hidden = false;
     $('#a-usuario').textContent = s.email || '';
+    if (window.OP.precarga) window.OP.precarga(LOCAL === '*' ? enc : [LOCAL]);   // en paralelo con lo de abajo
     LOCALES = await Promise.all(enc.map(async id => { try { const l = await api.local(id); return { id, nombre: l.nombre }; } catch (e) { return { id, nombre: id }; } }));
     const corto = n => n.replace(/^Órale Padre\s*/, '');
+    window.OP.contexto = { local: LOCAL, locales: LOCALES };   // para las preguntas del buscador y el modo tele
     $('#a-locales').innerHTML = (LOCALES.length > 1 ? '<option value="*">Todos los locales</option>' : '') +
       LOCALES.map(l => `<option value="${l.id}">${corto(l.nombre)}</option>`).join('');
     $('#a-locales').value = LOCAL;
@@ -65,9 +67,13 @@
     const sec = SECCIONES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'panel';
     const mod = window.ADMIN[sec];
     const elegir = LOCAL === '*' && !(mod && mod.todos);
-    document.querySelectorAll('.sec').forEach(el => { el.hidden = el.dataset.sec !== (elegir ? 'elige' : sec); });
-    document.querySelectorAll('#a-nav a[href]').forEach(a => a.classList.toggle('activa', a.getAttribute('href') === '#' + sec));
-    window.scrollTo(0, 0);   // antes de cargar: si se hacía al terminar, la pantalla daba un salto cuando ya estabas leyendo
+    const cambia = () => {
+      document.querySelectorAll('.sec').forEach(el => { el.hidden = el.dataset.sec !== (elegir ? 'elige' : sec); });
+      document.querySelectorAll('#a-nav a[href]').forEach(a => a.classList.toggle('activa', a.getAttribute('href') === '#' + sec));
+      window.scrollTo(0, 0);   // antes de cargar: si se hacía al terminar, la pantalla daba un salto cuando ya estabas leyendo
+    };
+    if (window.OP.transicion) await window.OP.transicion(cambia); else cambia();
+    if (n !== turno) return;
     if (elegir) { $('#el-titulo').textContent = (TITULOS[sec] || 'Esta sección') + ': elige un local'; return; }
     if (!mod) return;
     const caja = document.querySelector(`.sec[data-sec="${sec}"]`);

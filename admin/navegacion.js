@@ -51,7 +51,13 @@
     ['Imprimir los QR de las mesas', '#local', '#l-qr-imprimir', 'pegatinas'], ['PIN del equipo para el TPV', '#usuarios', '#eq-pines', 'clave camarero'], ['Contraseña nueva para alguien del equipo', '#usuarios', '#rc-email', 'olvidada clave'],
     ['Excel del mes para la gestoría', '#resumen', '#r-gexcel', 'iva asesoria contabilidad'], ['Crear una promoción', '#promos', '', 'cupon descuento'], ['Ver las reservas de hoy', '#reservas', '', 'mesa']];
   const dlg = document.getElementById('a-busca'), inp = document.getElementById('a-busca-q'), ul = document.getElementById('a-busca-l');
-  let R = [], sel = 0;
+  let R = [], sel = 0, movido = false;
+  const caja = document.getElementById('a-busca-r'), P = window.OP.pregunta; let nP = 0, tP = 0;
+  // Encima de la lista: la respuesta si es una pregunta de ventas, o ejemplos si aún no se ha escrito nada.
+  function responde() { const n = ++nP, txt = inp.value.trim(); clearTimeout(tP); if (!P) return; if (!txt) { caja.innerHTML = P.ejemplos(); return; } const q = P.entiende(txt); if (!q) { caja.innerHTML = ''; return; }
+    if (!caja.querySelector('.pr')) caja.innerHTML = '<div class="pr cargando"><small>Buscando en tus ventas…</small></div>';
+    tP = setTimeout(async () => { let h; try { h = await P.responde(q); } catch (e) { console.error(e); h = '<div class="pr"><small>No se ha podido calcular</small><p>Los datos no han cargado. Prueba otra vez en un momento.</p></div>'; } if (n === nP) caja.innerHTML = h; }, 160); }
+  caja.onclick = e => { const b = e.target.closest('[data-ej]'); if (b) { inp.value = b.textContent; lista(); inp.focus(); return; } if (e.target.closest('a')) dlg.close(); };
   function lista() {
     const q = plano(inp.value).trim().split(/\s+/).filter(Boolean);
     const S = [...nav.querySelectorAll('a')].map(a => ({ t: a.querySelector('span').textContent, sub: a.closest('.lat-g').querySelector('.lat-grupo span').textContent, ico: a.querySelector('svg').outerHTML, href: a.getAttribute('href'), k: CLAVES[secDe(a)] || '' }));
@@ -59,11 +65,11 @@
     const L = [...document.querySelectorAll('#a-locales option')].map(o => ({ t: 'Ver ' + o.textContent, sub: 'Cambiar de local', ico: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/></svg>', local: o.value, k: 'local cambiar' }));
     const punt = x => { const t = plano(x.t), k = plano(x.k); let p = 0; for (const w of q) { const i = (' ' + t).indexOf(' ' + w); if (i === 0) p += 5; else if (i > 0) p += 4; else if ((' ' + k).includes(' ' + w)) p += 2; else if (t.includes(w)) p += 1; else return 0; } return p; };
     R = q.length ? [...S, ...T, ...L].map(x => ({ x, p: punt(x) })).filter(o => o.p).sort((a, b) => b.p - a.p).slice(0, 9).map(o => o.x) : [...T.slice(0, 6), ...S.slice(0, 5)];
-    sel = 0;
-    ul.innerHTML = R.length ? R.map((x, i) => `<li role="option" id="a-b-${i}" data-i="${i}" aria-selected="${!i}">${x.ico}<span>${esc(x.t)}</span><small>${esc(x.sub)}</small></li>`).join('') : `<li class="vacio">No hay nada con «${esc(inp.value)}». Prueba con «precio», «horario», «caja»…</li>`;
+    sel = 0; movido = false; responde();
+    ul.innerHTML = R.length ? R.map((x, i) => `<li role="option" id="a-b-${i}" data-i="${i}" aria-selected="${!i}">${x.ico}<span>${esc(x.t)}</span><small>${esc(x.sub)}</small></li>`).join('') : (P && P.entiende(inp.value) ? '' : `<li class="vacio">No hay nada con «${esc(inp.value)}». Prueba con «precio», «horario» o pregunta «ventas de ayer».</li>`);
     inp.setAttribute('aria-activedescendant', R.length ? 'a-b-0' : '');
   }
-  const mueve = n => { if (!R.length) return; sel = (sel + n + R.length) % R.length; [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === sel)); ul.children[sel].scrollIntoView({ block: 'nearest' }); inp.setAttribute('aria-activedescendant', 'a-b-' + sel); };
+  const mueve = n => { if (!R.length) return; movido = true; sel = (sel + n + R.length) % R.length; [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === sel)); ul.children[sel].scrollIntoView({ block: 'nearest' }); inp.setAttribute('aria-activedescendant', 'a-b-' + sel); };
   function abre(x) {
     if (!x) return; dlg.close(); menu(false);
     if (x.local != null) { const s = document.getElementById('a-locales'); if (s.value !== x.local) { s.value = x.local; s.dispatchEvent(new Event('change')); } return; }
@@ -71,7 +77,7 @@
   }
   const busca = () => { if (dlg.open || document.getElementById('vista-app').hidden) return; inp.value = ''; lista(); dlg.showModal(); inp.focus(); };
   inp.oninput = lista;
-  inp.onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); mueve(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); mueve(-1); } else if (e.key === 'Enter') { e.preventDefault(); abre(R[sel]); } };
+  inp.onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); mueve(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); mueve(-1); } else if (e.key === 'Enter') { e.preventDefault(); const a = !movido && caja.querySelector('.pr a'); if (a) a.click(); else if (movido || !(P && P.entiende(inp.value))) abre(R[sel]); } };
   ul.onclick = e => { const li = e.target.closest('[data-i]'); if (li) abre(R[+li.dataset.i]); };
   dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
   document.querySelectorAll('[data-buscar]').forEach(b => { b.onclick = busca; });
