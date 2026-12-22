@@ -191,8 +191,9 @@
       k(prime > 62 ? 'an-ojo' : '', 'Prime cost', U.hayFijos && F.personal ? p1(prime) + ' %' : '—', 'Producto + personal · objetivo < 60–62 %') +
       k('', 'Punto de equilibrio', U.hayFijos && U.equilibrio ? eur0(U.equilibrio / U.parte) + '/mes' : '—', U.hayFijos && U.equilibrio ? `${eur0(U.equilibrio / U.parte / U.diasMes)} al día sin IVA · ${tot >= U.equilibrio ? `<b class="txt-bien">lo superas en ${eur0(tot - U.equilibrio)}</b>` : `<b class="txt-mal">faltan ${eur0(U.equilibrio - tot)}</b>`}` : '') + `</div>`;
 
+    html += claves();
     // De cada 100 €
-    const seg = [['Producto', U.producto, '#B5543F'], ['Personal', F.personal, '#2F6A9E'], ['Comisiones delivery', U.comU + U.comG, '#1E8E5A'], ['Alquiler', F.alquiler, '#7A5C8E'],
+    const seg = [['Producto', U.producto, '#B5543F'], ['Personal', F.personal, '#1F7F86'], ['Comisiones delivery', U.comU + U.comG, '#2F6A9E'], ['Alquiler', F.alquiler, '#7A5C8E'],
       ['Promos y envases', U.promosDel + U.envases + U.tarjeta, '#D99A1C'], ['Otros fijos y puntuales', U.fijos + (U.puntual || 0) - F.personal - F.alquiler, '#8A7A7D']];
     const resto = tot - seg.reduce((s, x) => s + x[1], 0);
     html += `<div class="panel"><div class="panel-cab"><h2>De cada 100 € que vendes (sin IVA)</h2><span class="nota">${esc(may(mesLargo(mes)))}</span></div>
@@ -255,10 +256,29 @@
     // Recomendaciones
     html += `<div class="panel"><h2>Qué haría yo con estos números</h2><div class="rt-recos">${recos().map(r => `<div class="rt-reco ${r.n}"><b>${r.t}</b><p>${r.d}</p></div>`).join('')}</div>
       <p class="nota">Las horquillas son orientativas para un restaurante de comida rápida de calidad con sala y delivery. ${Object.entries({ producto: 1, personal: 1, alquiler: 1, resultado: 1 }).map(([k]) => esc(REF[k].txt)).join(' ')}</p></div>`;
-    $('#rt-cuerpo').innerHTML = html;
+    $('#rt-cuerpo').innerHTML = html + '<div id="rt-claves" class="cv-bloque"></div>';
     simula();
+    if (window.OP.claves) { const C = window.OP.claves; C.locales(LOCALES); C.pinta($('#rt-claves'), ids(), 28, D => { const L = C.tiras(C.hallazgos(D), 'rentabilidad', 3), R = C.consejos(C.deSec(C.decisiones(D), 'rentabilidad', 2), 'Precio y carta, con un estudio detrás'); return L || R ? `<div class="cv-cab"><div><h2>Lo que pasa ahora mismo</h2><p class="nota">${C.pie(D)}</p></div></div>${L}${R}` : ''; }); }
   }
 
+  // Lo que deja un pedido medio, qué palanca mueve más y cuántos días hacen falta para pagar los fijos
+  function claves() {
+    const C = window.OP.claves, U = ULT; if (!C || !U.V.total) return ''; const N = { local: ['Sala y web', 'ticket'], uber: ['Uber Eats', 'pedido'], glovo: ['Glovo', 'pedido'] };
+    const cs = Object.entries(U.C).filter(([, c]) => c.n > 0), mx = Math.max(...cs.map(([, c]) => c.v / c.n));
+    const pedido = cs.map(([k, c]) => { const u = x => x / c.n, L = [['Producto', u(c.prod), '#B5543F'], ['Comisión', u(c.com), '#2F6A9E'], ['Envases, promos y tarjeta', u(c.env + c.prom + c.tarj), '#D99A1C']], q = u(c.mc);
+      return `<div class="rt-ped"><div><b>${N[k][0]}</b><small>${euros(Math.round(u(c.v)))} sin IVA</small></div><div class="rt-ped-b" style="width:${pc(u(c.v), mx)}%">${L.filter(x => x[1] > 0).map(([n, v, col]) => `<i style="flex:${v};background:${col}" data-tt="${n}: ${euros(Math.round(v))}"></i>`).join('')}${q > 0 ? `<i class="q" style="flex:${q}" data-tt="Queda: ${euros(Math.round(q))}"></i>` : ''}</div><strong class="${q >= 0 ? 'txt-bien' : 'txt-mal'}">${euros(Math.round(q))}</strong></div>`; }).join('');
+    // Palancas al mes, si todo lo demás sigue igual
+    const m = 1 / U.parte, del = ['uber', 'glovo'].map(k => U.C[k]), comPct = U.V.deliv ? (U.comU + U.comG) / U.V.deliv : 0;
+    const pasa = del.reduce((s, c) => s + (c.n ? c.n * 0.1 * ((c.v / (c.r || 1) - c.prod) / c.n - c.mc / c.n) : 0), 0);
+    const P = [['Subir un 3 % los precios', (U.V.local + U.V.deliv * (1 - comPct)) * 0.03, 'sin perder pedidos'], ['Bajar 1 punto el food cost', U.V.total * 0.01, 'ración, merma o proveedor'], ['Vender un 5 % más', U.margenC * 0.05, 'mismos fijos'],
+      ['Añadir 1 € a cada ticket del local', U.C.local.n * 100 / 1.1 * (1 - U.fcSala / 100), 'bebida, extra o postre'], ...(U.V.deliv ? [['Pasar 1 de cada 10 pedidos de delivery a recogida', pasa, 'a precio de sala']] : [])].map(([n, v, s]) => ({ n, v: v * m, s })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+    const alDia = U.V.total / U.dias, dEq = U.hayFijos && U.equilibrio && alDia ? U.equilibrio / U.parte / alDia : null;
+    const dias = dEq == null ? `<p class="nota">Con tus costes fijos apuntados, aquí verás cuántos días del mes trabajas para pagarlos y desde cuál empiezas a ganar.</p><button class="b b-ok" type="button" data-rttab="costes">Poner mis costes fijos</button>`
+      : `<p class="rt-dias-t">${dEq <= U.diasMes ? `Los primeros <b>${Math.ceil(dEq)} días</b> pagan los gastos. Desde el ${Math.min(U.diasMes, Math.ceil(dEq) + 1)}, ganas.` : `Al ritmo actual harían falta <b>${Math.ceil(dEq)} días</b> y el mes tiene ${U.diasMes}.`}</p><div class="rt-dias" aria-hidden="true">${Array.from({ length: U.diasMes }, (_, i) => `<i class="${i < dEq ? '' : 'g'}" data-tt="Día ${i + 1}: ${i < dEq ? 'para pagar gastos' : 'para ganar'}"></i>`).join('')}</div><p class="nota">Con una venta media de ${eur0(alDia)} al día sin IVA. Sin contar los gastos puntuales del mes.</p>`;
+    return `<div class="cv-fila"><div class="panel"><h2>Qué deja un pedido medio</h2><p class="nota">Antes de personal, alquiler y demás fijos</p>${pedido}<div class="ev-ley"><span><i style="background:#B5543F"></i>Producto</span><span><i style="background:#2F6A9E"></i>Comisión</span><span><i style="background:#D99A1C"></i>Envases, promos y tarjeta</span><span><i style="background:var(--nopal)"></i>Queda</span></div></div>
+      <div class="panel"><h2>Qué palanca mueve más</h2><p class="nota">Euros más al mes si lo demás no cambia</p>${C.V.linea(P.map(x => ({ ...x, c: 'var(--nopal)' })), v => '+' + eur0(v)).replace('cv-lineas', 'cv-lineas ancha')}</div></div>
+      <div class="panel"><h2>Para quién trabajas cada día</h2>${dias}</div>`;
+  }
   /* Sala, Uber y Glovo por separado (o juntos). En delivery la carta va más cara, así que el coste
      de producto de cada pedido es el mismo que en sala pero sobre un precio mayor; a cambio paga
      comisión, envases y promos. Los fijos se pueden repartir por ventas para ver el resultado de cada canal. */

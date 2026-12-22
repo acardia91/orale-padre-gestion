@@ -83,6 +83,24 @@
     [12, 24, 'Nochebuena y Navidad', 'Bandejas para llevar del 22 al 24; tarjetas regalo como regalo de última hora.'],
     [12, 31, 'Nochevieja', 'Bandejas de nachos y tacos para la previa; horario de cierre anunciado con tiempo.'],
   ];
+  // Burrito normal en delivery en Sevilla. Tijuana: carta de Glovo leída el 22/12/2026. El resto: precio que enseñaba el buscador ese día, sin poder abrir la carta.
+  const ZONA = [['El Frijolito (Uber), hasta', 850, 0], ['Pinche Burrito (Glovo)', 895, 0], ['Burrito Mix (Glovo)', 895, 0], ['Tijuana (Glovo)', 995, 1], ['Takool (Uber)', 1290, 0]];
+  function panelAhora(D, W, media) {
+    const C = window.OP.claves, H = C.hallazgos(D), orden = [1, 2, 3, 4, 5, 6, 0], obj = media * 0.8, flo = orden.filter(w => W[w].n && W[w].total < obj), hueco = flo.reduce((s, w) => s + obj - W[w].total, 0) * 30 / 7;
+    const M = C.mapa(D, 'n'), hora = (a, b) => { const T = {}; Object.entries(M).forEach(([k, v]) => { const h = +k.split('|')[1]; if (h >= a && h < b) T[h] = (T[h] || 0) + v; }); const x = Object.entries(T).sort((p, q) => q[1] - p[1])[0]; return x ? +x[0] : null; }, com = hora(12, 17), cen = hora(19, 25), hh = h => `${h % 24} h`;
+    const nv = D.peds.filter(p => p.nuevo != null), qn = C.pc(nv.filter(p => p.nuevo).length, nv.length), j = C.joya(D), hoy = new Date();
+    const mio = C.mediana(D.peds.filter(p => p.canal !== 'local').flatMap(p => p.items).filter(i => /^burr/i.test(i.n) && i.u > 0 && i.e > 0).map(i => i.e / i.u)), Z = [...ZONA.map(([n, v, ok]) => ({ n, v, ok })), ...(mio ? [{ n: 'Órale Padre', v: mio, yo: 1 }] : [])].sort((a, b) => a.v - b.v), lo = Math.min(...Z.map(z => z.v)) - 60, hi = Math.max(...Z.map(z => z.v)) + 60;
+    const tar = (ico, t, big, h3, p, extra = '') => `<article class="cv-t"><header><span aria-hidden="true">${ico}</span><em>${t}</em></header><div class="cv-t-num">${big}</div><h3>${h3}</h3><p>${p}</p>${extra}</article>`;
+    return `<div class="cv-cab"><div><h2>Tu marketing en un minuto</h2><p class="nota">${C.pie(D)}</p></div></div><div class="cv-ts">
+      ${flo.length ? tar('🪫', 'Hueco por llenar', eur0(hueco), 'al mes en los días flojos', `Es lo que entraría si ${flo.length > 1 ? 'los ' + new Intl.ListFormat('es').format(flo.map(C.plural)) + ' llegaran' : 'el ' + DIAS[flo[0]] + ' llegara'} sólo al 80 % de un día medio. Ahí va el presupuesto.`) : tar('🔋', 'Hueco por llenar', '0 €', 'No hay días muy flojos', 'Todos llegan al 80 % de la media. Mejor subir ticket que llenar huecos.')}
+      ${com != null || cen != null ? tar('📣', 'Cuándo publicar', [com, cen].filter(x => x != null).map(x => hh(x - 1)).join(' y '), 'una hora antes de tus picos', `Se pide sobre todo ${[com != null ? 'a las ' + hh(com) : '', cen != null ? 'a las ' + hh(cen) : ''].filter(Boolean).join(' y ')}. Publica antes, cuando la gente aún está decidiendo. Es criterio nuestro: pruébalo dos semanas.`) : ''}
+      ${nv.length >= 25 ? tar('👋', 'Captar o fidelizar', Math.round(qn) + ' %', 'son clientes nuevos en Uber', qn > 50 ? 'Captar ya funciona. El próximo euro, a que repitan.' : 'Repiten bien. El próximo euro, a que os conozcan.', `<div class="cv-t-viz">${C.V.partes([{ n: 'Nuevos', v: qn, c: 'var(--burdeos)' }, { n: 'Repiten', v: 100 - qn, c: '#D9B9BC' }])}</div>`) : ''}
+      ${j ? tar('💎', 'Producto para empujar', euros(Math.round(j.margen)), esc(j.nombre || j.n) + ' por unidad', `Deja más que la mayoría de «${esc(j.cat)}» y sólo se pidió ${C.num(j.u)} veces. El protagonista de la próxima foto.`) : ''}</div>
+      <div class="cv-fila mk-fila"><div class="panel"><h2>Tu precio frente a la zona</h2><p class="nota">Burrito en delivery, en euros</p><div class="mk-zona">${Z.map(z => `<div class="${z.yo ? 'yo' : ''}"><span>${esc(z.n)}</span><i><u style="left:${C.pc(z.v - lo, hi - lo)}%"></u></i><b>${euros(Math.round(z.v))}</b></div>`).join('')}</div>
+        <p class="nota">${mio ? `Vuestro precio típico sale de lo cobrado en Uber y Glovo. ${mio > C.mediana(ZONA.map(z => z[1])) ? 'Estáis por encima de la mitad de la zona: que la foto y la descripción cuenten por qué (gramos, carne hecha en casa, tortilla).' : 'Estáis en la parte baja de la zona: hay sitio para subir algo.'} ` : ''}Competencia vista el 22/12/2026; sólo la de Tijuana se comprobó en su carta. Míralo antes de decidir.</p></div>
+      <div class="panel"><h2>Cuándo tienen hambre</h2><p class="nota">Pedidos por hora, media de 28 días</p>${C.V.calor(M, 'n')}</div></div>
+      ${C.tiras(H.filter(x => !['pico', 'nuevos'].includes(x.id)), 'marketing')}${C.consejos(C.deSec(C.decisiones(D), 'marketing', 3), 'Campañas con un estudio detrás')}`;
+  }
   async function ahora() {
     const S = await serie8(); const { W, media } = porDiaSemana(S);
     const orden = [1, 2, 3, 4, 5, 6, 0]; const max = Math.max(1, ...W.map(x => x.total));
@@ -107,7 +125,8 @@
     // Campañas activas (promos del TPV y apartados de promo en la carta)
     const act = await campanasActivas();
     html += `<div class="panel"><div class="panel-cab"><h2>Campañas activas ahora</h2><a class="b b-mini" href="#promos">Promos del TPV</a></div>${act.length ? `<div class="mk-camps">${act.map(a => `<div class="mk-camp"><span class="tag ${a.tipo === 'Carta' ? 'oro' : 'azul'}">${esc(a.tipo)}</span><b>${esc(a.nombre)}</b><small>${esc(a.det)}</small></div>`).join('')}</div>` : '<p class="nota">No hay promociones activas ahora mismo.</p>'}</div>`;
-    $('#mk-cuerpo').innerHTML = html;
+    $('#mk-cuerpo').innerHTML = '<div id="mk-claves"></div>' + html;
+    if (window.OP.claves) { window.OP.claves.locales(LOCALES); window.OP.claves.pinta($('#mk-claves'), ids(), 28, D => panelAhora(D, W, media)); }
   }
   async function campanasActivas() {
     const out = [];

@@ -108,7 +108,7 @@
     const F = {}; L.forEach(x => { const c = x.sd ? 'Uber y Glovo sin detalle' : (x.fi && x.fi.cat) || 'Sin escandallo'; const o = F[c] = F[c] || { base: 0, gasto: 0, real: true }; const b = x.imp / 1.1; o.base += b;
       if (x.fi && x.fi.coste != null) o.gasto += x.uds * x.fi.coste; else { o.gasto += estDe(x, b); o.real = false; } });
     const fam = Object.entries(F).sort((a, b) => b[1].gasto - a[1].gasto);
-    html += `<div class="pn-fila"><div class="panel"><div class="panel-cab"><h2>¿A dónde va el gasto?</h2><span class="nota">Por familia · barra oscura: parte del gasto · clara: parte de las ventas</span></div>
+    const htmlFam = `<div class="pn-fila"><div class="panel"><div class="panel-cab"><h2>¿A dónde va el gasto?</h2><span class="nota">Por familia · barra oscura: parte del gasto · clara: parte de las ventas</span></div>
       <div class="gp-fams">${fam.map(([c, o]) => { const g = pc(o.gasto, S.gasto), v = pc(o.base, S.base), fc = pc(o.gasto, o.base);
         return `<div class="gp-fam"><span>${esc(c)}${o.real ? '' : ' <i class="tag gris">estimado</i>'}</span><div class="gp-dos"><i style="width:${g}%"></i><u style="width:${v}%"></u></div>
           <b>${eur0(o.gasto)}</b><em class="${fc > 35 ? 'txt-mal' : fc > OBJ + 2 ? 'txt-ojo' : 'txt-bien'}">FC ${p1(fc)} %</em></div>`; }).join('')}</div>
@@ -116,7 +116,7 @@
     // ── Por canal y por local
     const porCanal = ['local', 'uber', 'glovo'].map(c => [c, suma(L0.filter(x => x.canal === c))]).filter(([, s]) => s.base);
     const porLocal = ids().map(id => [id, suma(L.filter(x => x.local === id))]).filter(([, s]) => s.base);
-    html += `<div class="panel"><h2>Food cost por canal${porLocal.length > 1 ? ' y local' : ''}</h2><div class="gp-canales">
+    const htmlCanal = `<div class="panel"><h2>Food cost por canal${porLocal.length > 1 ? ' y local' : ''}</h2><div class="gp-canales">
       ${porCanal.map(([c, s]) => `<button type="button" class="gp-canal ${canalSel === c ? 'activa' : ''}" data-gpcanal="${c}"><small>${c === 'local' ? 'Sala y web' : c === 'uber' ? 'Uber Eats' : 'Glovo'}</small><b>${p1(s.fc)} %</b><span>${eur0(s.gasto)} de ${eur0(s.base)}</span></button>`).join('')}
       ${canalSel ? '<button type="button" class="b b-mini" data-gpcanal="">Ver todos</button>' : ''}</div>
       ${porLocal.length > 1 ? `<div class="gp-locales">${porLocal.map(([id, s]) => `<div><span>${esc(nombreLocal(id))}</span><i class="sl-barra"><u style="width:${Math.min(100, s.fc * 2.5)}%;background:${s.fc > 33 ? 'var(--mal)' : s.fc > OBJ ? 'var(--oro)' : 'var(--nopal)'}"></u></i><b>${p1(s.fc)} %</b></div>`).join('')}</div>` : ''}
@@ -126,7 +126,7 @@
       o.gasto += x.fi && x.fi.coste != null ? x.uds * x.fi.coste : x.imp / 1.1 * PCT / 100; });
     const prods = Object.values(P).map(o => ({ ...o, base: o.imp / 1.1, pvp: o.imp / o.uds, real: !!(o.fi && o.fi.coste != null) })).map(o => ({ ...o, fc: pc(o.gasto, o.base), mg: (o.base - o.gasto) / o.uds }));
     const top = prods.slice().sort((a, b) => b.gasto - a.gasto).slice(0, 15);
-    html += `<div class="panel"><div class="panel-cab"><h2>Los productos que más gastan</h2><span class="nota">${dias} días · ${prods.length} productos vendidos</span></div><div class="tabla-wrap"><table class="tabla">
+    const htmlTop = `<div class="panel"><div class="panel-cab"><h2>Los productos que más gastan</h2><span class="nota">${dias} días · ${prods.length} productos vendidos</span></div><div class="tabla-wrap"><table class="tabla">
       <thead><tr><th>Producto</th><th class="num">Unidades</th><th class="num">PVP medio</th><th class="num">Coste/ud</th><th class="num">Gasto</th><th class="num">% del gasto</th><th class="num">Food cost</th><th class="num">Margen/ud</th></tr></thead><tbody>
       ${top.map(o => `<tr><td><b>${esc(o.nombre)}</b>${o.real ? '' : ' <span class="tag gris">estimado</span>'}<small>${esc((o.fi && o.fi.cat) || '')}</small></td><td class="num">${Math.round(o.uds)}</td><td class="num">${euros(Math.round(o.pvp))}</td>
         <td class="num">${o.real ? euros(o.fi.coste) : '—'}</td><td class="num"><b>${eur0(o.gasto)}</b></td><td class="num">${p1(pc(o.gasto, S.gasto))} %</td>
@@ -162,15 +162,47 @@
     if (al.length) { const tot = al.reduce((s, a) => s + a.ahorro, 0);
       R.push(['idea', 'Comprar más barato lo mismo', `Con los precios que hemos encontrado se ahorrarían unos <b>${eur0(tot)}</b> en estos ${dias} días (${eur0(tot / dias * 30)} al mes). El mayor: ${esc(al[0].nombre)} en ${esc(al[0].donde)}.`]);
     }
+    // ── Dónde se escapa y qué pasa si se ajusta ──
+    const esc3 = prods.filter(o => o.real && o.uds >= 3).map(o => ({ ...o, de: o.gasto - o.base * OBJ / 100 })).filter(o => o.de > 0).sort((x, y) => y.de - x.de), deT = esc3.reduce((s, o) => s + o.de, 0) / dias * 30;
+    SIMG = { top: prods.slice().sort((x, y) => y.gasto - x.gasto).slice(0, 5), gasto: S.gasto, base: S.base, dias }; const Cv = window.OP.claves;
+    html += `<div class="cv-fila"><div class="panel"><h2>Cómo va semana a semana</h2><div id="gp-sem"><div class="cv-carga"></div></div></div>
+      <div class="panel"><h2>Por dónde se escapa</h2><p class="nota">${esc3.length ? `<b class="gp-fuga">${eur0(deT)} al mes</b> por encima de un food cost del ${OBJ} %` : `Ningún producto con escandallo pasa del ${OBJ} %. Bien.`}</p>${esc3.length && Cv ? Cv.V.linea(esc3.slice(0, 6).map(o => ({ n: o.nombre, v: o.de / dias * 30, c: o.fc > 35 ? 'var(--mal)' : 'var(--oro)', s: `Food cost ${p1(o.fc)} %, ${Math.round(o.uds)} vendidos` })), v => eur0(v)) : ''}</div></div>
+      <div class="panel rt-sim"><div class="panel-cab"><h2>¿Y si ajusto los 5 que más gastan?</h2><span class="nota">${SIMG.top.map(o => esc(o.nombre)).join(', ')}</span></div>
+        <div class="rt-sim-ctrl"><label>Ahorro en ración o compra <b id="gp-s1v"></b><input type="range" min="0" max="15" step="1" value="${SG.ahorro}" data-gpsim="ahorro"></label><label>Subir el precio <b id="gp-s2v"></b><input type="range" min="0" max="100" step="10" value="${SG.sube}" data-gpsim="sube"></label></div><div class="rt-sim-res" id="gp-sim-res"></div></div>`;
+    html += htmlFam + htmlCanal;
     html += `<div class="panel"><h2>Recomendaciones</h2><div class="rt-recos">${R.map(([n, t, x]) => `<div class="rt-reco ${n}"><b>${t}</b><p>${x}</p></div>`).join('')}</div>
       <p class="nota">Más: <a href="#rentabilidad">Rentabilidad → Subidas de precio</a> (cómo han ido las de este año) y <a href="#marketing">Marketing → Productos</a> (qué promocionar según margen).</p></div>`;
+    html += htmlTop;
     html += al.length ? `<div class="panel"><div class="panel-cab"><h2>Dónde comprar más barato</h2><span class="nota">Precios sin IVA por unidad · hoja de costes 14/12</span></div><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Producto</th><th>Locales</th><th class="num">Hoy</th><th class="num">Mejor precio</th><th>Dónde</th><th class="num">Vendidas</th><th class="num">Ahorro en ${dias} días</th></tr></thead><tbody>
       ${al.map(a => `<tr><td><b>${esc(a.nombre)}</b></td><td>${a.loc === 'keico' ? 'Los que compran a Keico' : a.loc === '*' ? 'Todos' : esc(nombreLocal(a.loc))}</td><td class="num">${euros(Math.round(a.act))}</td><td class="num txt-bien">${euros(Math.round(a.mej))}</td><td>${esc(a.donde)}</td><td class="num">${Math.round(a.uds)}</td><td class="num"><b>${eur0(a.ahorro)}</b></td></tr>`).join('')}</tbody></table></div>
       <p class="nota">Ya están en buen precio: agua Vidaqua (Keico), Cruzcampo lata (Keico), tercio Cruzcampo Especial (Hispalense) y los envases (Nerón y Murex).</p></div>` : '';
     if (dif.length) html += `<div class="panel"><h2>Mismo producto, distinto coste</h2><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Producto</th>${ids().map(id => `<th class="num">${esc(nombreLocal(id))}</th>`).join('')}<th class="num">Ahorro posible</th></tr></thead><tbody>
       ${dif.slice(0, 12).map(g => `<tr><td><b>${esc(g.nombre)}</b></td>${ids().map(id => { const o = g.locs[id]; return `<td class="num">${o ? `<span class="${o.coste === g.min ? 'txt-bien' : ''}">${euros(o.coste)}</span>` : '—'}</td>`; }).join('')}<td class="num"><b>${eur0(g.ahorro)}</b></td></tr>`).join('')}</tbody></table></div></div>`;
-    $('#gp-cuerpo').innerHTML = html;
+    $('#gp-cuerpo').innerHTML = html + '<div id="gp-claves" class="cv-bloque"></div>';
+    simula(); semanas();
+    if (Cv) { Cv.locales(LOCALES); Cv.pinta($('#gp-claves'), ids(), 28, D => { const T = Cv.tiras(Cv.hallazgos(D), 'gasto', 3), R = Cv.consejos(Cv.deSec(Cv.decisiones(D), 'gasto', 3), 'Carta y raciones, con un estudio detrás'); return T || R ? `<div class="cv-cab"><div><h2>Lo que enseñan las ventas</h2><p class="nota">${Cv.pie(D)}</p></div></div>${T}${R}` : ''; }); }
   }
+  let SIMG = null; const SG = { ahorro: 5, sube: 30 };
+  function simula() {
+    const G = SIMG; if (!G || !$('#gp-sim-res')) return; $('#gp-s1v').textContent = `−${SG.ahorro} %`; $('#gp-s2v').textContent = `+${euros(SG.sube)}`;
+    const mes = 30 / G.dias, uds = G.top.reduce((s, o) => s + o.uds, 0), a = G.top.reduce((s, o) => s + o.gasto, 0) * SG.ahorro / 100, b = uds * SG.sube / 1.1, fc = pc(G.gasto - a, G.base + b);
+    $('#gp-sim-res').innerHTML = `<div><small>Menos gasto</small><b>${eur0(a * mes)}</b><span>al mes</span></div><div><small>Más venta sin IVA</small><b>${eur0(b * mes)}</b><span>al mes, si se vende igual</span></div><div><small>Food cost</small><b>${p1(fc)} %</b><span>ahora ${p1(pc(G.gasto, G.base))} %</span></div><div class="rt-sim-d"><small>Ganas</small><b class="txt-bien">+${eur0((a + b) * mes)}</b><span>al mes · ${eur0((a + b) * mes * 12)} al año</span></div>`;
+  }
+  // Ocho semanas cerradas: gasto (barras) y food cost (línea aparte, con su propia escala)
+  let vSem = 0;
+  async function semanas() {
+    const v = ++vSem, h = new Date(); h.setHours(0, 0, 0, 0); h.setDate(h.getDate() - ((h.getDay() + 6) % 7)); const W = Array.from({ length: 8 }, (_, i) => { const a = new Date(h); a.setDate(a.getDate() - 7 * (8 - i)); const b = new Date(a); b.setDate(b.getDate() + 7); return [a, b]; });
+    try {
+      const R = await Promise.all(W.map(([a, b]) => lineas(a, b))); const el = $('#gp-sem'); if (v !== vSem || !el) return;
+      const D = R.map(({ L }, i) => ({ a: W[i][0], ...suma(canalSel ? L.filter(x => x.canal === canalSel) : L) })), con = D.filter(x => x.base); if (con.length < 2) { el.innerHTML = '<p class="nota">Faltan semanas con ventas para dibujar la tendencia.</p>'; return; }
+      const et = x => x.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }), fs = con.map(x => x.fc), lo = Math.min(OBJ, ...fs) - 1, hi = Math.max(OBJ, ...fs) + 1, Y = x => 100 - pc(x - lo, hi - lo), n = D.length, u = con[con.length - 1], p = con[con.length - 2];
+      const pts = D.map((x, i) => x.base ? [(i + .5) * 100 / n, Y(x.fc), x] : null).filter(Boolean);
+      el.innerHTML = `<p class="nota">La última semana cerrada: ${eur0(u.gasto)} de gasto y ${p1(u.fc)} % de food cost (${u.fc >= p.fc ? '+' : '−'}${p1(Math.abs(u.fc - p.fc))} puntos)</p>
+        <small class="gp-eje">Food cost · la raya es el objetivo, ${OBJ} %</small><div class="gp-fc"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${Y(OBJ)}H100" class="obj"/><path d="${pts.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join('')}" class="lin"/></svg>${pts.map(([x, y, o]) => `<i class="${o.fc > OBJ ? 'mal' : ''}" style="left:${x}%;top:${y}%" data-tt="Semana del ${et(o.a)}: ${p1(o.fc)} %"></i>`).join('')}</div>
+        <small class="gp-eje">Gasto por semana</small><div class="gp-gs">${window.OP.claves ? window.OP.claves.V.barras(D.map(x => x.gasto), D.map(x => x.a.getDate() + '/' + (x.a.getMonth() + 1)), n - 1, (g, i) => `Semana del ${et(D[i].a)}: ${eur0(g)} de ${eur0(D[i].base)} vendidos sin IVA`) : ''}</div>`;
+    } catch (e) { console.error(e); const el = $('#gp-sem'); if (el && v === vSem) el.innerHTML = '<p class="nota">No se ha podido cargar la tendencia. Vuelve a entrar en la sección para reintentarlo.</p>'; }
+  }
+  document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.gpsim; if (k) { SG[k] = +e.target.value; simula(); } });
 
   document.addEventListener('click', e => {
     const p = e.target.closest && e.target.closest('[data-gpper]'); if (p) { periodo = p.dataset.gpper; cargar(); return; }

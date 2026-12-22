@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="admin.css?v=202612170933">
 <link rel="stylesheet" href="/pedir/estilo.css?v=202612170933">
 <link rel="stylesheet" href="admin-extra.css?v=202612170933">
-<link rel="stylesheet" href="admin-nuevo.css?v=202612221100">
+<link rel="stylesheet" href="admin-nuevo.css?v=202612221900">
 </head>
 <body>
 
@@ -274,12 +274,22 @@
         <a href="#usuarios" data-foco="#eq-pines"><i class="ra-ico ra-violeta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 11-3.9 4.9L3 20v-3h3v-3h3l1.1-1.1A4 4 0 0115 7zM16 8h.01"/></svg></i><span>PIN del equipo</span></a>
         <a href="#usuarios" data-foco="#rc-email"><i class="ra-ico ra-violeta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 11-3.9 4.9L3 20v-3h3v-3h3l1.1-1.1A4 4 0 0115 7zM16 8h.01"/></svg></i><span>Contraseña nueva</span></a>
         </nav>
-    <div class="pks" id="pn-kpis"></div>
-    <div class="pcs" id="pn-canales"></div>
+    <div class="ph" id="pn-portada">
+      <div class="ph-cab">
+        <div class="ph-cifra"><small id="pn-h-tit">Ventas totales</small><b id="pn-h-num" data-v="0">—</b><div class="ph-sub"><u class="pk-comp" id="pn-h-comp"></u><span id="pn-h-sub"></span></div></div>
+        <div id="pn-h-anillo" class="ph-anillo" hidden></div>
+        <a class="ph-ir" href="#analisis">Ver análisis →</a>
+      </div>
+      <div class="ph-graf" id="pn-graf"></div>
+      <p class="ph-pie" id="pn-h-pie"></p>
+      <div class="pcs" id="pn-canales"></div>
+    </div>
     <p class="nota pn-comp" id="pn-comp" aria-live="polite"></p>
+    <div class="pks" id="pn-kpis"></div>
     <div class="pn-dest" id="pn-dest"></div>
-    <div class="panel sl" id="pn-salud"></div>
-    <a class="pn-reco" href="#recomendaciones"><span>💡</span><div><b>Recomendaciones para mejorar</b><small>Qué hacer en cada local según sus ventas, costes, carta, delivery y reseñas.</small></div><em>Ver →</em></a>
+    <div class="panel" id="pn-porlocal"><h2>Por local</h2><div class="pls" id="pn-locales"></div></div>
+    <div id="pn-vistazo"><div class="cv-carga"></div></div>
+    <div id="pn-mes"><div class="cv-carga"></div></div>
     <div class="panel ev" id="pn-evol">
       <div class="panel-cab ev-cab"><div><h2>Evolución</h2><p class="nota" id="ev-rango"></p></div>
         <label class="ev-comp">Comparar con <select id="ev-comp"><option value="prev">Periodo anterior</option><option value="4s">Hace 4 semanas</option><option value="ano">Hace un año</option></select></label></div>
@@ -300,16 +310,17 @@
       <div class="ev-ley" id="ev-ley"></div>
       <p class="nota ev-nota" id="ev-nota"></p>
     </div>
-    <p class="aviso aviso-suave" id="pn-sincoste" hidden></p>
     <div class="pn-fila">
-      <div class="panel"><div class="panel-cab"><h2 id="pn-graf-tit">Ventas</h2><span class="ley-mini"><i></i>Sala y web <i class="d"></i>Delivery</span></div><div class="graf" id="pn-graf"></div></div>
+      <div class="panel" id="pn-calor"></div>
       <div class="panel"><h2>Cómo se cobra</h2><div class="cobro" id="pn-cobro"></div></div>
     </div>
-    <div class="panel" id="pn-porlocal"><h2>Por local</h2><div class="pls" id="pn-locales"></div></div>
+    <div id="pn-decide"></div>
     <div class="pn-fila">
       <div class="panel"><h2>Lo más vendido</h2><div class="tabla-wrap"><table class="tabla" id="pn-top"></table></div></div>
       <div class="panel"><div class="panel-cab"><h2>Delivery · resumen del agente</h2><a class="b b-mini" href="#delivery">Ver delivery</a></div><div id="pn-agente"></div></div>
     </div>
+    <div class="panel sl" id="pn-salud"></div>
+    <p class="aviso aviso-suave" id="pn-sincoste" hidden></p>
   </section>
 
   <!-- ══ DELIVERY ══ -->
@@ -379,7 +390,8 @@
       <select id="pd-estado" aria-label="Estado"><option value="">Todos los estados</option><option value="activos">En marcha</option><option value="pendiente_pago">Esperando pago online</option><option value="entregado">Entregados</option><option value="cancelado">Cancelados</option></select>
     </div>
     <div class="kpis" id="pd-kpis"></div>
-    <div class="panel"><div class="tabla-wrap"><table class="tabla" id="pd-lista"></table></div></div>
+    <div class="panel"><div class="tabla-wrap pd-alto"><table class="tabla" id="pd-lista"></table></div></div>
+    <div class="cv-bloque" id="pd-claves"></div>
   </section>
 
   <!-- ══ CARTA ══ -->
@@ -564,11 +576,13 @@
       </div>
     </header>
     <p class="aviso" id="rcm-error" role="alert" hidden></p>
+    <div id="rc-vistazo"></div>
     <div id="rc-agente"></div>
     <div id="rc-top"></div>
     <div class="rc-barra"><input type="search" id="rc-q" placeholder="🔍 Buscar: bebida, Glovo, precio, reseñas…" autocomplete="off"><div class="rc-areas" id="rc-areas"></div></div>
     <div id="rc-prioridad"></div>
     <div id="rc-cuerpo"></div>
+    <div id="rc-estudios"></div>
     <div id="rc-biblio"></div>
     <p class="nota rc-pie">Las referencias (food cost 28–32 %, 7 de cada 10 tickets con bebida, incidencias de delivery por debajo del 3–4 %, Google 4,5 o más, retorno mínimo de anuncios según vuestro margen…) son las habituales del sector para un local de comida rápida de calidad, y las ideas de precio y carta vienen de estudios de ingeniería de menús y psicología del consumo: sirven de guía, no sustituyen tu criterio.</p>
   </section>
@@ -1153,25 +1167,26 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="sec-facturas.js?v=202612170933"></script>
 <script src="sec-carta.js?v=202612170933"></script>
 <script src="sec-escandallos.js?v=202612170933"></script>
-<script src="sec-recomendaciones.js?v=202612221000"></script>
+<script src="sec-recomendaciones.js?v=202612221900"></script>
 <script src="sec-analisis.js?v=202612221000"></script>
-<script src="sec-rentabilidad.js?v=202612221000"></script>
-<script src="sec-gasto.js?v=202612221000"></script>
+<script src="sec-rentabilidad.js?v=202612221900"></script>
+<script src="sec-gasto.js?v=202612221900"></script>
 <script src="sec-merma.js?v=202612221000"></script>
 <script src="sec-proveedores.js?v=202612170933"></script>
-<script src="sec-marketing.js?v=202612221000"></script>
+<script src="sec-marketing.js?v=202612221900"></script>
 <script src="sec-catering.js?v=202612170933"></script>
 <script src="sec-encasa.js?v=202612211800"></script>
 <script src="sec-biblioteca.js?v=202612221000"></script>
 <script src="sec-local.js?v=202612170933"></script>
-<script src="sec-pedidos.js?v=202612170933"></script>
+<script src="sec-pedidos.js?v=202612221900"></script>
 <script src="sec-reservas.js?v=202612170933"></script>
 <script src="sec-clientes.js?v=202612170933"></script>
 <script src="sec-control.js?v=202612170933"></script>
+<script src="claves.js?v=202612221900"></script>
 <script src="datos-diarios.js?v=202612221000"></script>
 <script src="sec-evolucion.js?v=202612221000"></script>
 <script src="sec-salud.js?v=202612221000"></script>
-<script src="sec-panel.js?v=202612221100"></script>
+<script src="sec-panel.js?v=202612221900"></script>
 <script src="moderno.js?v=202612170933"></script>
 <script src="sec-delivery-mes.js?v=202612170933"></script>
 <script src="sec-delivery.js?v=202612221100"></script>

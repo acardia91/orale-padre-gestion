@@ -274,14 +274,14 @@
     const nu = (cu ? cu.nuevos : 0) + (cg ? cg.nuevos : 0), tot = (cu ? cu.total : 0) + (cg ? cg.nuevos + cg.recurrentes : 0);
     if (tot >= 40) { const pn = nu * 100 / tot;
       if (pn > 60) add({ id: 'repeticion', nivel: 'media', area: 'Delivery · clientes', titulo: `${Math.round(pn)} de cada 100 clientes de delivery son nuevos: repiten pocos`, dato: `Uber ${cu ? Math.round(cu.nuevos * 100 / cu.total) + ' % nuevos' : '—'} · Glovo ${cg ? Math.round(cg.pct_nuevos) + ' % nuevos' : '—'} (${nm})`,
-        porque: 'Captar un cliente nuevo cuesta varias veces más que hacer volver a uno que ya os conoce, y el estudio clásico de Bain y Harvard (Reichheld) estima que subir 5 puntos la retención sube el beneficio entre un 25 % y un 95 %. Si la mayoría prueba y no vuelve, el problema suele estar en la experiencia: cómo llega el pedido (temperatura, presentación), el tiempo o el precio percibido.',
+        porque: 'Captar un cliente nuevo cuesta varias veces más que hacer volver a uno que ya os conoce, y los trabajos clásicos de Reichheld (Bain) encontraron que retener un poco más sube mucho el beneficio, aunque los midió en banca, seguros y talleres, no en restaurantes. Si la mayoría prueba y no vuelve, el problema suele estar en la experiencia: cómo llega el pedido (temperatura, presentación), el tiempo o el precio percibido.',
         pasos: ['Activa en Uber la «recompensa por volver a pedir» (p. ej. 6–8 € a partir de 25 €, válida 7 días): sólo la paga quien repite.', 'Mete en cada bolsa una tarjeta con QR a vuestra web y una ventaja para el siguiente pedido (sin comisión).', 'Revisa las quejas de producto en Uber y Glovo: lo que falla en el primer pedido es lo que impide el segundo.'], ir: '#delivery', irTxt: 'Ver clientes' });
       else if (pn < 40) add({ id: 'repeticion', nivel: 'bien', area: 'Delivery · clientes', titulo: `Clientela fiel: ${Math.round(100 - pn)} % de los pedidos son de gente que repite`, dato: `${nm}`, porque: 'Buena señal de producto y servicio. El siguiente paso es pasar a esos clientes fieles a vuestro canal propio, sin comisión.' }); }
     // Embudo: carta → pedido (Glovo, por local) frente a los demás locales
     if (g && g.embudo && M.glovoGen !== undefined) { const otros = (MENSUAL || []).filter(r => r.mes === M.mes && r.plataforma === 'glovo' && r.local !== 'general' && r.local !== D.local && r.datos.embudo).map(r => r.datos.embudo);
       const conv = g.embudo.conv_menu_pct, ref = otros.length ? otros.reduce((s, e) => s + e.pedidos, 0) * 100 / Math.max(1, otros.reduce((s, e) => s + e.vistas_menu, 0)) : null;
       if (ref && conv < ref * 0.85) add({ id: 'embudo-glovo', nivel: 'media', area: 'Delivery · carta', titulo: `En Glovo sólo pide el ${p1(conv)} % de quien abre vuestra carta`, dato: `${g.embudo.pedidos} pedidos de ${g.embudo.vistas_menu} visitas a la carta; en los otros locales, el ${p1(ref)} %`,
-        porque: 'Mismo producto y misma marca: si aquí convierte menos, suele ser la carta de la app (fotos, orden, nombres), el tiempo de entrega que se muestra o el gasto de envío. En cartas de delivery, los platos con buena foto y descripción concreta se piden bastante más (los estudios de etiquetas descriptivas hablan de en torno a un 25 % más de ventas).',
+        porque: 'Mismo producto y misma marca: si aquí convierte menos, suele ser la carta de la app (fotos, orden, nombres), el tiempo de entrega que se muestra o el gasto de envío. En cartas de delivery, los platos con buena foto y descripción concreta suelen pedirse más: es lo más barato de probar, cambiando sólo este local.',
         pasos: ['Compara la carta de Glovo de este local con la del local que mejor convierte: mismas fotos, mismo orden, mismos combos arriba.', 'Pon arriba de todo los 3 más vendidos con foto y una línea de descripción que dé hambre.', 'Revisa el radio y el tiempo de entrega que muestra la app a esa hora.'], ir: '#delivery', irTxt: 'Ver embudo' }); }
     // Operación Glovo: comida lista a tiempo, tienda no disponible, reclamaciones
     const op = g && g.operaciones;
@@ -316,12 +316,12 @@
   // Ideas de carta y precio que no dependen del local (psicología de precios e ingeniería de menús)
   function ideasGenerales(add, k) {
     add({ id: 'precio-psico', nivel: 'idea', area: 'Carta · precio', titulo: 'Tres trucos de precio que funcionan en cartas', dato: 'Ancla, señuelo y precio sin símbolo',
-      porque: 'Anclaje: el primer precio que se ve en una categoría sirve de referencia, así que un burrito «premium» arriba hace que los demás parezcan razonables. Señuelo: entre dos opciones, una tercera algo peor empuja a la que quieres vender (un combo «grande» que hace atractivo el mediano). Y en carta impresa, quitar el «€» y los ceros (11,5 en vez de 11,50 €) hace gastar algo más, según el estudio de Cornell sobre formatos de precio.',
+      porque: 'Anclaje: el primer precio que se ve en una categoría sirve de referencia, así que un burrito «premium» arriba hace que los demás parezcan razonables. Señuelo: entre dos opciones, una tercera algo peor empuja a la que quieres vender (un combo «grande» que hace atractivo el mediano). Y en carta impresa, quitar el «€» y los ceros (11,5 en vez de 11,50 €) puede hacer gastar algo más: en el estudio de Cornell (un restaurante, 201 clientes) fue alrededor de un 8 %.',
       pasos: ['Pon arriba de cada categoría el producto más caro (o un combo grande).', 'Diseña los combos en tres tamaños: el del medio es el que quieres vender.', 'En la carta de sala, precios sin «€» y alineados con el texto, no en columna (la columna invita a comparar precios).'], ir: '#carta', irTxt: 'Abrir Carta' });
     const m = new Date().getMonth(), d = new Date().getDate();
     if (m === 11) add({ id: 'diciembre', nivel: 'idea', area: 'Calendario', titulo: 'Diciembre: los días que más se piden a domicilio', dato: 'Puente de la Constitución, partidos, Nochebuena (tarde), Nochevieja (comida) y el día de Reyes',
       porque: 'En diciembre el delivery tiene picos muy concretos: noches de partido (derbi y Champions), días de lluvia, cenas de amigos de última hora y el 1 de enero (mucha gente no quiere cocinar). Las comidas de empresa llenan la sala a mediodía. Planificar personal y producto para esos días evita roturas de stock y esperas.',
-      pasos: ['Mira el calendario del Betis y del Sevilla y refuerza la cocina 1 h antes del partido.', 'Si llueve, sube el tiempo de preparación en las apps antes de saturaros.', 'Uber os ofrece un 2x1 navideño del 10/12 al 2/1: sólo compensa en productos de mucho margen; decide antes del 9/12.'], ir: '#delivery', irTxt: 'Ver mapa de horas' });
+      pasos: ['Mira el calendario del Betis y del Sevilla y refuerza la cocina 1 h antes del partido.', 'Si llueve, sube el tiempo de preparación en las apps antes de saturaros.', 'El 2x1 navideño de Uber va del 10/12 al 2/1: si lo tenéis activo, déjalo sólo en productos de mucho margen.'], ir: '#delivery', irTxt: 'Ver mapa de horas' });
   }
 
   /* ══ Pintar ══ */
@@ -334,7 +334,7 @@
   const ORDEN = { alta: 0, media: 1, idea: 2, bien: 3 };
   const esHecha = (local, r) => !!(hechas()[local] || {})[r.id];
   const visible = r => (!filtro || r.nivel === filtro) && (!AREA || areaBase(r.area) === AREA) && (!Q || (r.titulo + ' ' + r.dato + ' ' + r.area + ' ' + (r.porque || '')).toLowerCase().includes(Q));
-  let AREA = '', Q = '', i0 = 0;
+  let AREA = '', Q = '', i0 = 0, TOP3 = new Set();   // lo que ya sale en «Empieza por aquí»
   function tarjeta(local, r, conLocal) {
     const hecha = esHecha(local, r);
     return `<article class="rc2 rc-${r.nivel}${hecha ? ' rc-hecha' : ''}" style="--i:${i0++}" data-rc="${esc(r.id)}" data-local="${esc(local)}">
@@ -364,7 +364,8 @@
     const pend = vis.filter(r => !esHecha(local, r) && (r.nivel !== 'bien' || filtro === 'bien')).sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel]);
     const bien = filtro === 'bien' ? [] : vis.filter(r => r.nivel === 'bien'), hech = vis.filter(r => r.nivel !== 'bien' && esHecha(local, r));
     const sub = (t, L) => L.length ? `<details class="rc-sub"><summary>${t} <em>${L.length}</em></summary><div class="rc-lista">${L.map(r => tarjeta(local, r)).join('')}</div></details>` : '';
-    const cuerpo = `${resumenLocal(local, A)}<div class="rc-lista">${pend.map(r => tarjeta(local, r)).join('') || '<p class="nota rc-vacio">🎉 Nada pendiente con este filtro.</p>'}</div>${sub('✅ Lo que va bien', bien)}${sub('✓ Hechas', hech)}`;
+    const arriba = !conNombre && TOP3.size ? pend.filter(r => !TOP3.has(r.id)) : pend;
+    const cuerpo = `${resumenLocal(local, A)}<div class="rc-lista">${arriba.map(r => tarjeta(local, r)).join('') || '<p class="nota rc-vacio">🎉 Nada pendiente con este filtro.</p>'}</div>${sub('✅ Lo que va bien', bien)}${sub('✓ Hechas', hech)}`;
     if (!conNombre) return cuerpo;
     const n = t => A.recs.filter(r => r.nivel === t && !esHecha(local, r)).length;
     return `<details class="rc-local" data-rclocal="${esc(local)}"><summary>${anillo(A.nota).replace('rc-anillo', 'rc-anillo rc-anillo-mini')}<div><b>${esc(nombreLocal(local))}</b>
@@ -386,7 +387,8 @@
     $('#rc-areas').innerHTML = `<button type="button" class="rc-area-chip ${!AREA ? 'activa' : ''}" data-rcarea="">Todas las áreas</button>` +
       Object.entries(areas).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<button type="button" class="rc-area-chip ${AREA === a ? 'activa' : ''}" data-rcarea="${esc(a)}">${icono(a)} ${esc(a)}${n ? ` <em>${n}</em>` : ''}</button>`).join('');
     const top = todas.filter(r => r.nivel !== 'bien' && !esHecha(r.local, r) && visible(r)).sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel]).slice(0, 3);
-    $('#rc-prioridad').innerHTML = top.length && acc.length - hech > 3 && !filtro && !Q ? `<h2 class="rc-h">🎯 Empieza por aquí</h2><div class="rc-lista rc-top3">${top.map(r => tarjeta(r.local, r, LOCAL === '*')).join('')}</div>` : '';
+    const hayTop = top.length && acc.length - hech > 3 && !filtro && !Q; TOP3 = new Set(hayTop && LOCAL !== '*' ? top.map(r => r.id) : []);
+    $('#rc-prioridad').innerHTML = hayTop ? `<h2 class="rc-h">🎯 Empieza por aquí</h2><div class="rc-lista rc-top3">${top.map(r => tarjeta(r.local, r, LOCAL === '*')).join('')}</div>` : '';
   }
   function pinta() {
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL]; i0 = 0;
@@ -412,11 +414,24 @@
       ${(d.efemerides || []).length ? `<p class="rc-ag-cal"><b>Próximos días:</b> ${d.efemerides.map(x => `<span class="tag azul">${esc(x.fecha ? new Date(x.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' · ' : '')}${esc(x.texto || x)}</span>`).join(' ')}</p>` : ''}
     </section>`;
   }
+  // Lo primero al entrar: lo curioso y lo importante, en grande. Y abajo, las decisiones con un estudio detrás.
+  let verTodas = false, AREAV = '';
+  function vistazo(ids) {
+    const C = window.OP.claves; if (!C) return; C.locales(LOCALES);
+    const pintaV = D => { const H = C.hallazgos(D); if (!H.length) return ''; const areas = [...new Set(H.map(x => x.area))], L = AREAV ? H.filter(x => x.area === AREAV) : H, [p, ...r] = L, ver = verTodas || AREAV ? r : r.slice(0, 6);
+      return `<div class="cv-cab"><div><h2>De un vistazo</h2><p class="nota">${C.pie(D)} · análisis automático de vuestros datos</p></div></div>
+        ${areas.length > 2 ? `<div class="cv-areas" role="group" aria-label="Tema">${['', ...areas].map(a => `<button type="button" class="rc-area-chip ${AREAV === a ? 'activa' : ''}" data-cvarea="${esc(a)}">${esc(a || 'Todo')}</button>`).join('')}</div>` : ''}
+        <div class="cv-mosaico">${C.tarjeta(p, 'cv-grande')}${ver.map(x => C.tarjeta(x)).join('')}</div>
+        ${!AREAV && r.length > 6 ? `<button type="button" class="b cv-mas" data-cvtodas>${verTodas ? 'Ver menos' : `Ver ${r.length - 6} más`}</button>` : ''}`; };
+    const el = $('#rc-vistazo'); el.innerHTML = ''; C.pinta(el, ids, DIASN, pintaV);
+    el.onclick = async e => { const a = e.target.closest('[data-cvarea]'), t = e.target.closest('[data-cvtodas]'); if (!a && !t) return; if (a) AREAV = a.dataset.cvarea; else verTodas = !verTodas; el.innerHTML = pintaV(await C.datos(ids, DIASN)); };
+    C.pinta($('#rc-estudios'), ids, DIASN, D => C.consejos(C.decisiones(D)));
+  }
   async function cargar() {
     $('#rcm-error').hidden = true; $('#rc-cuerpo').innerHTML = '<div class="rc-esqueleto"><i></i><i></i><i></i></div>';
     const ids = LOCAL === '*' ? LOCALES.map(l => l.id) : [LOCAL]; cache = {};
     MENSUAL = null; try { await comunes(); } catch (e) { MENSUAL = []; }
-    agente();
+    agente(); vistazo(ids);
     try { await Promise.all(ids.map(async id => { cache[id] = analiza(await datosDe(id)); })); }
     catch (ex) { console.error(ex); $('#rcm-error').textContent = mensajeError(ex); $('#rcm-error').hidden = false; }
     pinta();
