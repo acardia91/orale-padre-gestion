@@ -214,7 +214,7 @@
     async borrarPromocion(local, id) {
       const g = lee(K.promos, {}); g[local] = (await this.promociones(local)).filter(x => x.id !== id); guarda(K.promos, g); avisa();
     },
-    async ticketsEntre(local, desde, hasta) { return lee(K.tickets, []).filter(t => t.local === local && t.fecha >= desde && t.fecha < hasta); },
+    async ticketsEntre(local, desde, hasta) { return lee(K.tickets, []).filter(t => (!local || t.local === local) && t.fecha >= desde && t.fecha < hasta); },
     // Facturas completas (con NIF): las guarda pedir/factura.js en este navegador.
     async facturasEntre(local, desde, hasta) { return lee('op-demo-facturas', []).filter(f => f.local === local && f.fecha >= desde && f.fecha < hasta)
       .map(f => ({ ...f, pedida_desde: f.pedida_desde || 'qr' })).sort((a, b) => b.fecha.localeCompare(a.fecha)); },
@@ -652,6 +652,8 @@
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   // Supabase devuelve como mucho 1000 filas por consulta: se pide por tramos hasta tenerlo todo.
   const todas = async hacer => { let out = [], i = 0; for (;;) { const r = ok(await hacer().range(i, i + 999)) || []; out = out.concat(r); if (r.length < 1000) return out; i += 1000; } };
+  // Sin local = todos los que la base deje ver a quien ha entrado (lo usa la caché del Admin para no preguntar local a local).
+  const deLocal = (q, local) => local ? q.eq('local', local) : q;
   // Día (AAAA-MM-DD) en hora de Madrid de un instante ISO; si ya es una fecha, se deja.
   const diaMadrid = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : new Date(v).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 
@@ -777,7 +779,7 @@
     },
     async cambiarRol(local, email, rol) { ok(await cliente().rpc('cambiar_rol', { p_local: local, p_email: email, p_rol: rol })); },
     async quitarStaff(local, email) { ok(await cliente().rpc('quitar_staff', { p_local: local, p_email: email })); },
-    async ticketsEntre(local, desde, hasta) { return todas(() => cliente().from('tickets').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('numero').order('id')); },
+    async ticketsEntre(local, desde, hasta) { return todas(() => deLocal(cliente().from('tickets').select('*'), local).gte('fecha', desde).lt('fecha', hasta).order('numero').order('id')); },
     async facturasEntre(local, desde, hasta) {
       return ok(await cliente().from('facturas').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('fecha', { ascending: false }))
         .map(f => ({ ...f, numero: f.serie + '-' + String(f.numero).padStart(6, '0'), ticket: f.ticket_ref })); },
@@ -812,10 +814,10 @@
     async guardarLastappDia(local, fecha, ventas, productos) { return ok(await cliente().rpc('guardar_lastapp_dia', { p_local: local, p_fecha: fecha, p_ventas: ventas, p_productos: productos })); },
     async pedidosEntre(local, desde, hasta) { return ok(await cliente().from('pedidos').select('*').eq('local', local).gte('creado', desde).lt('creado', hasta).order('creado')); },
     async cuentasEntre(local, desde, hasta) { return ok(await cliente().from('cuentas').select('*').eq('local', local).gte('abierta', desde).lt('abierta', hasta).order('abierta')); },
-    async ventasImportadasEntre(local, desde, hasta) { return todas(() => cliente().from('ventas_importadas').select('*').eq('local', local).gte('fecha', desde).lt('fecha', hasta).order('fecha').order('id')); },
+    async ventasImportadasEntre(local, desde, hasta) { return todas(() => deLocal(cliente().from('ventas_importadas').select('*'), local).gte('fecha', desde).lt('fecha', hasta).order('fecha').order('id')); },
     // Productos de periodos importados que se solapan con [desde, hasta).
     async productosImportados(local, desde, hasta) {
-      return ok(await cliente().from('productos_importados').select('*').eq('local', local).lt('desde', diaMadrid(hasta)).gt('hasta', diaMadrid(desde)));
+      return todas(() => deLocal(cliente().from('productos_importados').select('*'), local).lt('desde', diaMadrid(hasta)).gt('hasta', diaMadrid(desde)).order('id'));
     },
     async cuentasAbiertas(local) { return ok(await cliente().from('cuentas').select('*').eq('local', local).eq('estado', 'abierta')); },
     async abrirCuenta({ local, mesa_id, nombre, para_llevar, comensales }) {
