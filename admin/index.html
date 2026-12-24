@@ -64,6 +64,7 @@
         <a href="#delivery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4"/></svg><span>Delivery</span></a>
         <a href="#encasa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v10l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v10"/></svg><span>Órale en casa</span></a>
         <a href="#catering"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M5 18a7 7 0 0114 0M12 8V6M10 6h4"/></svg><span>Catering</span></a>
+        <a href="#rasca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a7 7 0 100-14 7 7 0 000 14zM10 7V4h4v3M8 13l2 2 2-2 2 2 2-2"/></svg><span>Rasca de Navidad</span></a>
         <a href="#clientes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8"/></svg><span>Clientes</span></a>
         <a href="#resenas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span>Reseñas</span><em class="cuenta-nuevos" id="a-resenas" hidden></em></a>
         <a href="#marketing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg><span>Marketing</span></a>
@@ -528,6 +529,16 @@
     </header>
     <p class="aviso" id="ec-error" role="alert" hidden></p>
     <div id="ec-cuerpo"></div>
+  </section>
+
+  <!-- ══ RASCA DE NAVIDAD ══ -->
+  <section class="sec" data-sec="rasca" hidden>
+    <header class="cab">
+      <div><h1>Rasca de Navidad</h1><p>Los premios del juego de Instagram y del QR que se da en los locales: quién ha ganado, qué se ha canjeado y cuánto sale cada premio.</p></div>
+      <div class="cab-acc"><button class="b" type="button" id="ra-recargar">Actualizar</button></div>
+    </header>
+    <p class="aviso" id="ra-error" role="alert" hidden></p>
+    <div id="ra-cuerpo"></div>
   </section>
 
   <!-- ══ GASTO EN PRODUCTO ══ -->
@@ -1161,7 +1172,7 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612222000"></script>
+<script src="/pedir/api.js?v=202612241700"></script>
 <script src="cache-api.js?v=202612222000"></script>
 <script src="iconos.js?v=202612221300"></script>
 <script src="canales.js?v=202612221000"></script>
@@ -1185,6 +1196,7 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="sec-marketing.js?v=202612221300"></script>
 <script src="sec-catering.js?v=202612170933"></script>
 <script src="sec-encasa.js?v=202612211800"></script>
+<script src="sec-rasca.js?v=202612241700"></script>
 <script src="sec-biblioteca.js?v=202612221000"></script>
 <script src="sec-local.js?v=202612170933"></script>
 <script src="sec-pedidos.js?v=202612221900"></script>
@@ -1207,8 +1219,8 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="futuro.js?v=202612221300"></script>
 <script src="pantallas.js?v=202612241200"></script>
 <script src="modo-tele.js?v=202612221300"></script>
-<script src="navegacion.js?v=202612221300"></script>
-<script src="admin.js?v=202612221300"></script>
+<script src="navegacion.js?v=202612241700"></script>
+<script src="admin.js?v=202612241700"></script>
 <script src="/pedir/guia.js?v=202612221100"></script>
 </body>
 </html>

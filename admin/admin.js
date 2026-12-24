@@ -59,8 +59,8 @@
     ir();
   }
 
-  const SECCIONES = ['panel', 'recomendaciones', 'analisis', 'gasto', 'merma', 'proveedores', 'rentabilidad', 'marketing', 'catering', 'encasa', 'resumen', 'informes', 'resenas', 'pedidos', 'delivery', 'control', 'carta', 'escandallos', 'clientes', 'promos', 'plano', 'reservas', 'local', 'usuarios'];
-  const TITULOS = { gasto: 'Gasto en producto', merma: 'Control de merma', proveedores: 'Proveedores', rentabilidad: 'Rentabilidad', marketing: 'Marketing', catering: 'Catering', encasa: 'Órale en casa', informes: 'Informes', resenas: 'Reseñas', reservas: 'Reservas', carta: 'Carta y productos', escandallos: 'Escandallos', plano: 'Plano del local', promos: 'Promociones', local: 'Local y horario', usuarios: 'Usuarios' };
+  const SECCIONES = ['panel', 'recomendaciones', 'analisis', 'gasto', 'merma', 'proveedores', 'rentabilidad', 'marketing', 'catering', 'encasa', 'rasca', 'resumen', 'informes', 'resenas', 'pedidos', 'delivery', 'control', 'carta', 'escandallos', 'clientes', 'promos', 'plano', 'reservas', 'local', 'usuarios'];
+  const TITULOS = { gasto: 'Gasto en producto', merma: 'Control de merma', proveedores: 'Proveedores', rentabilidad: 'Rentabilidad', marketing: 'Marketing', catering: 'Catering', encasa: 'Órale en casa', rasca: 'Rasca de Navidad', informes: 'Informes', resenas: 'Reseñas', reservas: 'Reservas', carta: 'Carta y productos', escandallos: 'Escandallos', plano: 'Plano del local', promos: 'Promociones', local: 'Local y horario', usuarios: 'Usuarios' };
   let turno = 0;
   async function ir() {
     const n = ++turno;
