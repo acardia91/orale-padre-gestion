@@ -44,6 +44,10 @@ h1{font-size:clamp(50px,16.6vw,96px);line-height:1.08;margin-top:10px;animation:
 .hoja p{margin-bottom:15px}.hoja b{color:#7B1A2C}.firma{display:flex;justify-content:space-between;align-items:flex-end;margin:22px 0 30px}.firma p{margin:0}.firma .an{font-size:38px;color:#7B1A2C}.firma img{width:104px;height:auto}
 .js .hoja>*{opacity:0;transform:translateY(22px);transition:opacity .6s,transform .6s}.js .hoja>.ve{opacity:1;transform:none}
 .centro{text-align:center}
+/* Portada de un toque: abre la felicitación con la música puesta */
+.porton{position:fixed;inset:0;z-index:20;width:100%;background:#7B1A2C;color:#F7F0E4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;border-radius:0;transition:transform .7s cubic-bezier(.6,0,.2,1)}.porton[hidden]{display:none}.porton img{width:min(46vw,210px,34svh);height:auto;margin-bottom:14px;animation:tiembla 1.5s ease-in-out infinite}
+.porton b{font:400 clamp(38px,11.5vw,66px)/1.08 Anton,Impact,sans-serif;text-transform:uppercase;text-wrap:balance}.porton i{font-style:normal;background:#D6303F;color:#fff;font-weight:700;border-radius:14px;padding:16px 30px;margin-top:18px;box-shadow:0 5px 0 #4F0F1B}.porton.fuera{transform:translateY(-102%)}.con-porton{overflow:hidden}
+@keyframes tiembla{0%,55%,100%{transform:rotate(0)}62%,78%{transform:rotate(-7deg)}70%,86%{transform:rotate(7deg)}}
 /* Música */
 .musica{position:fixed;right:14px;bottom:14px;z-index:5;width:54px;height:54px;border-radius:50%;background:#E0A458;color:#0E2115;display:grid;place-items:center;box-shadow:0 4px 0 #8A5A1F}.musica svg{width:28px;height:28px}.musica[aria-pressed=false] .tacha{display:block}.musica .tacha{display:none}
 .musica[aria-pressed=true] svg{animation:tilin .5s ease-in-out infinite alternate}@keyframes tilin{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
@@ -169,7 +173,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index
 <ul><li><b>1</b>mesa para todos</li><li><b>0</b>tablets sonando</li><li><b>0</b>picos de gallo sin cilantro</li></ul><p><b>Id haciendo hueco. El día y el sitio, os los decimos.</b></p></div>
 <div class="reparto"><h3>¿Y a ti qué te toca?</h3><p>En la comida hay tarea para todos. Saca tu comanda.</p><button class="boton" id="saca" type="button">Sacar mi comanda</button><div class="ranura"></div><div class="sale-t" id="tique" aria-live="polite"></div></div>
 <div class="burros"><button aria-label="Burrito saltarín" style="--i:0"><img src="burrito-1.webp" width="420" height="372" alt=""></button><button aria-label="Burrito saltarín" style="--i:1"><img src="burrito-2.webp" width="420" height="502" alt=""></button><button aria-label="Burrito saltarín" style="--i:2"><img src="burrito-1.webp" width="420" height="372" alt=""></button><button aria-label="Burrito saltarín" style="--i:3"><img src="burrito-2.webp" width="420" height="502" alt=""></button></div></section>
-<footer><button class="jefes" id="jefes">Soy Ale o Rafa</button></footer>
+<footer></footer>
+<button class="porton" id="porton" type="button" hidden><img src="burrito-1.webp" alt=""><b>Ha entrado un pedido para el equipo</b><i>Abrirlo</i></button>
 <button class="musica" id="mus" type="button" aria-pressed="false" aria-label="Música navideña"><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M14 2a2.4 2.4 0 0 1 2.4 2.7C20 5.800 22 9 22 13v5l2.500 3.500v1h-21v-1L6 18v-5c0-4 2-7.200 5.600-8.300A2.400 2.400 0 0 1 14 2zM10.700 24h6.600a3.300 3.300 0 0 1-6.600 0z"/><path class="tacha" d="M4 3l20 22" stroke="#D6303F" stroke-width="4" stroke-linecap="round"/></svg></button>
 <canvas id="papel2" hidden></canvas>
 <dialog id="d" aria-labelledby="quien"><div class="gui"></div><div class="int">
@@ -263,6 +268,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index
   // Los navegadores no dejan sonar nada hasta el primer toque: ahí arranca.
   const arranca = e => { removeEventListener('click', arranca, true); if (!(e.target.closest && e.target.closest('#mus,#son'))) sonido(true); }; addEventListener('click', arranca, true);
   $('#mus').onclick = () => sonido(!toca);
+  // Si el navegador deja sonar sin tocar nada, suena sola; si no, la portada pide un toque y ese toque la pone en marcha.
+  (async () => {
+    const p = $('#porton'), raiz = document.documentElement; if (location.hash === '#jefes') return;
+    p.hidden = false; raiz.classList.add('con-porton'); p.focus({ preventScroll: true });
+    const abre = () => { raiz.classList.remove('con-porton'); p.classList.add('fuera'); setTimeout(() => { p.hidden = true; }, quieto ? 0 : 720); };
+    p.onclick = () => { abre(); campana(); };
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); await Promise.race([ac.resume(), new Promise(k => setTimeout(k, 350))]); if (ac.state === 'running' && !toca && !p.classList.contains('fuera')) { removeEventListener('click', arranca, true); sonido(true); abre(); } } catch { /* sin audio: queda la portada */ }
+  })();
   document.addEventListener('visibilitychange', () => { if (ac && toca) document.hidden ? ac.suspend() : ac.resume(); });
 
   // Comida de equipo: la impresora reparte tareas, sin repetir hasta que salen todas
@@ -356,7 +369,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index
 
   // Ale y Rafa: con la cuenta de la gestión que ya tienen abierta en este navegador.
   async function jefes() {
-    origen = $('#jefes'); const s = $('#todas'), aviso = (...n) => s.replaceChildren(nodo('h2', 'toca', 'Las diez tarjetas'), ...n); aviso(nodo('p', '', 'Un momento…')); ver('todas');
+    origen = null; const s = $('#todas'), aviso = (...n) => s.replaceChildren(nodo('h2', 'toca', 'Las diez tarjetas'), ...n); aviso(nodo('p', '', 'Un momento…')); ver('todas');
     try {
       if (!window.supabase) await new Promise((a, b) => { const e = nodo('script'); e.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'; e.onload = a; e.onerror = b; document.head.append(e); });
       const { data } = await window.supabase.createClient('https://pnpmigcbqgcggtkfkqeh.supabase.co', CLAVE).auth.getSession();
@@ -378,7 +391,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index
   guirnaldas(); addEventListener('resize', guirnaldas);
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'bor'].forEach((n, i) => { if (!n) return tec.append(nodo('span')); const b = nodo('button', n === 'bor' ? 'bor' : '', n === 'bor' ? 'Borrar' : n), [c, l] = COL[(i + (i / 3 | 0)) % 3]; b.type = 'button'; b.style.cssText = `--c:${c};--l:${l}`; b.onclick = () => tecla(n); tec.append(b); });
   addEventListener('keydown', e => { if (!d.open) return; if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('bor'); });
-  $$('.tj').forEach(b => { b.onclick = () => abre(b); }); $('#vol').onclick = cierra; $('#jefes').onclick = jefes;
+  $$('.tj').forEach(b => { b.onclick = () => abre(b); }); $('#vol').onclick = cierra; if (location.hash === '#jefes') jefes();
   $('#son').onclick = () => sonido(!suena);
   $('#estre').onclick = e => { calla(2.4); re($('#ar'), 'fiesta', 3600); confeti(1, ...centro(e.currentTarget), 110); [784, 784, 784, 0, 784, 784, 784, 0, 784, 1175, 622, 698, 784].forEach((f, i) => f && tono(f, i * .17, .2, 'sine', .12)); };
   // Carta del equipo: una pregunta tonta, tirar del lazo y se desenrolla
