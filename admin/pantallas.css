@@ -1,0 +1,157 @@
+/* ÓRALE PADRE · admin · 24/12/2026
+   Que todo quepa en cualquier pantalla: móvil, tableta, media ventana y ordenador.
+   Va la última. Trabaja con pantallas.js, que mide las tablas y las tiras. */
+
+/* ── Nada puede ensanchar la página ── */
+@media (min-width:901px){.app{grid-template-columns:var(--lat) minmax(0,1fr)}}
+.topbar,.contenido{min-width:0}
+.topbar .org{min-width:0;flex:0 1 auto}
+.topbar .org>div{min-width:0}
+.topbar .org select{max-width:100%;text-overflow:ellipsis}
+.topbar-der{flex:none}
+.contenido img,.contenido video{max-width:100%}
+@media (max-width:1279px){.topbar .usuario{display:none}}
+@media (min-width:901px) and (max-width:1179px){
+  :root{--lat:204px}
+  .topbar{padding:0 16px;gap:8px}.topbar-der{gap:8px}
+  .contenido{padding-left:16px;padding-right:16px}
+  .cab #a-tele{order:9}
+  .pk b,.kpi b{font-size:22px}.pk-hero b{font-size:32px}
+  .pds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rc-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (min-width:901px) and (max-width:1059px){
+  .topbar .a-ir,.topbar #a-salir,.topbar .op-b-ayuda{font-size:0;gap:0;width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+  .kpis:has(>:nth-child(4):last-child),.pks:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,1fr)}
+  .kpis:has(>:nth-child(7):last-child),.pks:has(>:nth-child(7):last-child),.kpis:has(>:nth-child(8):last-child),.pks:has(>:nth-child(8):last-child){grid-template-columns:repeat(2,1fr)}
+}
+
+/* ── Cifras: ninguna suelta en la última fila ── */
+@media (min-width:901px) and (max-width:1439px){
+  .kpis:has(>:nth-child(5):last-child),.pks:has(>:nth-child(5):last-child),.kpis:has(>:nth-child(9):last-child),.pks:has(>:nth-child(9):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpis:has(>:nth-child(5):last-child)>:first-child,.pks:has(>:nth-child(5):last-child)>:first-child{grid-column:span 2}
+}
+.contenido .tabla td select{min-width:112px}
+
+/* ── Tiras que se deslizan: el borde se difumina cuando queda algo por ver ── */
+.hay-der{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent)}
+.hay-izq{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 44px),transparent)}
+.hay-izq.hay-der{-webkit-mask-image:linear-gradient(to right,transparent,#000 44px calc(100% - 44px),transparent);mask-image:linear-gradient(to right,transparent,#000 44px calc(100% - 44px),transparent)}
+
+/* ── Tabla más ancha que su hueco: la primera columna se queda fija ── */
+.tabla.fija th:first-child,.tabla.fija td:first-child:not([colspan]){position:sticky;left:0;z-index:1;background:var(--blanco)}
+.tabla.fija thead th:first-child{z-index:3}
+/* con la primera columna fija, sólo se difumina la derecha */
+.fija.hay-izq:not(.hay-der),.hay-izq:not(.hay-der):has(>.fija){-webkit-mask-image:none;mask-image:none}
+.fija.hay-izq.hay-der,.hay-izq.hay-der:has(>.fija){-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent)}
+
+/* ── Etiquetas de los gráficos: si no caben todas, una de cada tantas ── */
+.sin-etq em{visibility:hidden}
+
+/* ── Gasto por local: nombre, barra y cifra en la misma línea ── */
+.gp-locales .sl-barra{grid-column:auto}
+
+/* ── Cifra destacada: la variación se tiene que leer ── */
+.kpis>.kpi:first-child :is(.ev-d,.dl).sube{background:#E3F1E4!important;color:#2E6B34!important}.kpis>.kpi:first-child :is(.ev-d,.dl).baja{background:#FBE6E4!important;color:#A3261C!important}
+
+/* ── Ventanas: los campos de una misma fila, a la misma altura ── */
+.dlg .dos{align-items:end}
+
+/* ═══ TABLETA EN VERTICAL Y MÓVIL ═══ */
+@media (max-width:900px){
+  .topbar .org{padding:0 10px 0 6px;height:46px;gap:8px}
+  .topbar .org>div{position:relative;flex:1 1 auto}
+  .topbar .org small{position:absolute;left:0;top:5px;pointer-events:none;white-space:nowrap}
+  .topbar .org select{height:44px;padding:16px 18px 0 0;font-size:16px;max-width:58vw;width:100%;min-height:0;background-position:right calc(100% - 9px)}
+  .topbar-der{gap:8px}
+  .ind{background:var(--blanco);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .contenido summary{padding-top:8px;padding-bottom:8px}
+  .contenido :is(.rc-area-chip,.es-chip,.rc2-hecho,.herramientas button,.gp-canal,.ev-seg button,.pestanas button,.ind button){min-height:40px}
+  .contenido .periodo.locs{gap:8px}
+  .contenido .tabla-wrap>table.tabla:not(.fichas),.contenido .panel>table.tabla:not(.fichas):not(.fija){display:table}
+  .contenido .tabla:not(.fichas) .ord{min-height:34px}
+  .contenido a.b,.contenido button.b{touch-action:manipulation}
+  #an-kpis>.pk-hero{grid-column:1/-1}
+  .gp-canales{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .filtros input[type=search],.filtros input[type=text],.filtros input:not([type]){flex:1 1 220px}
+  .pl-canales .pl-c b{overflow-wrap:anywhere}
+}
+
+/* ═══ MÓVIL ═══ */
+@media (max-width:640px){
+  /* La ayuda, sólo con su icono: deja sitio al nombre del local */
+  .topbar .op-b-ayuda{width:40px;height:40px;padding:0;font-size:0;gap:0;justify-content:center}
+  .topbar .op-b-ayuda i{width:22px;height:22px;font-size:13px}
+  .topbar .demo{flex:none;font-size:11px;padding:4px 7px}
+  .cab p{font-size:14.5px;line-height:1.45}
+
+  /* Filtros a lo ancho, de dos en dos */
+  .contenido .filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+  .contenido .filtros>:is(input,select,button,a,label,span){min-width:0;width:100%;margin:0;justify-content:center;white-space:normal}
+  .contenido .filtros>select{white-space:nowrap}
+  .contenido .filtros>:is(.b-ok,input[type=search],input[type=text],.hueco,:only-child){grid-column:1/-1}
+  .contenido .filtros>.hueco:empty{display:none}
+
+  /* Cada fila de una tabla ancha pasa a ser una ficha */
+  .contenido table.fichas{display:block;overflow:visible;font-size:14px}
+  .tabla-wrap:has(>.fichas){overflow:visible;-webkit-mask-image:none;mask-image:none}
+  .fichas .tag{white-space:normal}
+  .fichas thead{display:none}
+  .fichas tbody,.fichas tfoot{display:block}
+  .fichas tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;padding:14px 0;border-bottom:1px solid var(--borde)}
+  .fichas tr[hidden]{display:none}
+  .fichas tbody tr:first-child{padding-top:4px}.fichas tbody:last-child tr:last-child{border-bottom:0}
+  .fichas td,.fichas tbody th{display:block;min-width:0!important;max-width:none!important;width:auto!important;padding:0!important;border:0!important;text-align:left!important;white-space:normal!important;background:none!important;box-shadow:none!important;position:static!important;overflow-wrap:anywhere}
+  .fichas td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:600;color:var(--humo);line-height:1.3;margin-bottom:2px}
+  .fichas td.f-tit{grid-column:1/-1;font-weight:700;font-size:15px}
+  .fichas td.f-tit::before{display:none}
+  .fichas td.f-tit small{font-weight:500}
+  .fichas td.f-larga{grid-column:1/-1}
+  .fichas td.f-vacia{display:none}
+  .fichas tr.f-banda{display:block;padding:9px 12px;margin:8px 0 0;border:0;border-radius:10px;background:var(--fondo)}
+  .fichas tr.f-banda td{font-size:13px;font-weight:700;letter-spacing:0;text-transform:none}
+  .fichas tr.f-nota{display:block}.fichas tr.f-nota td{text-align:center!important;color:var(--humo)}
+  .fichas td :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=time]){width:100%;min-width:0!important}
+  .fichas td input[type=time]{flex:1 1 0;min-width:0;width:calc(50% - 12px)}
+  .fichas td :is(.botones,.acc){justify-content:flex-start;flex-wrap:wrap}
+  .fichas tr.apagado td{opacity:.6}
+  /* Cuenta de resultados: concepto, euros y porcentaje en la misma línea */
+  .rt-tabla.fichas:not(.rt-tcanal) tr:not(.f-banda){grid-template-columns:minmax(0,1fr) auto 54px;gap:4px 12px;padding:11px 0;align-items:start}
+  .rt-tabla.fichas:not(.rt-tcanal) td.f-tit{grid-column:1;font-size:14px}
+  .rt-tabla.fichas:not(.rt-tcanal) td:nth-child(2),.rt-tabla.fichas:not(.rt-tcanal) td:nth-child(3){text-align:right!important;white-space:nowrap!important}
+  .rt-tabla.fichas:not(.rt-tcanal) td:nth-child(2)::before,.rt-tabla.fichas:not(.rt-tcanal) td:nth-child(3)::before{display:none}
+  .rt-tabla.fichas:not(.rt-tcanal) td:nth-child(4){grid-column:1}.rt-tabla.fichas:not(.rt-tcanal) td:nth-child(5){grid-column:2/-1;text-align:right!important}
+  /* Si la cabecera ordena, se queda arriba como una tira de botones */
+  .fichas.f-ord thead{display:block;margin-bottom:6px}
+  .fichas.f-ord thead tr{display:flex;gap:8px;padding:2px 0 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--borde)}
+  .fichas.f-ord thead tr::-webkit-scrollbar{display:none}
+  .fichas.f-ord thead th{flex:none;padding:0;border:0;background:none}
+  .fichas.f-ord thead th:not(:has(.ord)){display:none}
+  .fichas .ord{min-height:38px;padding:0 13px;border:1px solid var(--borde);border-radius:99px;background:var(--blanco);font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;white-space:nowrap}
+  .fichas .ord.activo{background:var(--tinta);border-color:var(--tinta);color:var(--blanco)}
+
+  #r-facturas.fichas tbody tr,#in-prods.fichas tbody tr{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 10px}
+  #lienzo .pl-el small{display:none}#lienzo .pl-el b{font-size:10px;line-height:1.1}
+
+  /* Mapa de calor de Informes: entero en pantalla */
+  #in-cats :is(th,td):nth-child(5){display:none}
+  .contenido .calor{display:table;width:100%;min-width:0;table-layout:fixed;border-spacing:2px;font-size:11px}
+  .contenido .calor th{padding:2px 0;overflow:hidden}.contenido .calor tr>:first-child{width:30px}.contenido .calor tr>:last-child{width:60px}
+  .contenido .calor td.num{padding-left:2px;font-size:11px}
+
+  /* Ventanas de edición: a pantalla completa y con el pie siempre a mano */
+  .dlg{width:100vw;height:100dvh;max-height:100dvh}
+  .dlg>form{padding:16px 16px 0}
+  .dlg .fp-foto :is(img,.sinfoto,#fp-img){max-height:170px;object-fit:cover}
+  .dlg h2{margin:0 -16px 12px;padding:0 16px 14px}
+  .dlg-pie{margin:auto -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .dlg-pie .b{min-height:44px}
+  .dlg :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){font-size:16px;min-height:42px;min-width:0;max-width:100%}
+  .mk-dia em{letter-spacing:-.04em;padding:1px 0;font-size:9px}
+}
+/* Móvil tumbado: la barra de abajo, más baja */
+@media (max-height:480px) and (max-width:900px){
+  :root{--barra:44px}
+  #a-barra>*{min-height:38px}#a-barra span{display:none}
+}
+@media (max-width:375px){.ph .pc{padding:9px 7px}.ph .pc b{font-size:15px}}
