@@ -522,6 +522,17 @@
       <div class="c g">oralepadre.com/pedir</div><div class="c peq">Órale Padre · ${esc(local)}</div><div class="esp"></div>`);
   }
 
+  // QR NAVIDAD: un ticket por código; el cliente rasca y gana algo para su próxima visita (www.oralepadre.com/rasca).
+  function qrNavidad(local, codigos) {
+    return imprimir((codigos || []).map(c => {
+      const url = 'https://www.oralepadre.com/rasca/?q=' + encodeURIComponent(c); let svg = '';
+      if (window.qrcode) { try { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 0 }); } catch (e) {} }
+      return `<div class="esp"></div><div class="c k">FELICES FIESTAS</div><div class="esp"></div>
+      <div class="c">Rasca una bola y gana algo</div><div class="c">para tu próxima visita</div><div class="esp"></div>
+      <div class="c" data-qr="${esc(url)}" data-qrt="8">${svg}</div><div class="esp"></div>
+      <div class="c g">Todas llevan premio</div><div class="c peq">Un solo uso. Válido desde mañana.</div><div class="c peq">Bases: oralepadre.com/rasca</div><div class="esp"></div>`; }).join('<div class="corte"></div>'));
+  }
+
   // QR de MESA: cada mesa tiene su código (mesas.qr_token); el cliente ve la carta y su cuenta, llama al camarero,
   // pide (si el local tiene qr_pedidos) y paga. Con térmica: un ticket por mesa. Sin térmica: hojas A6 en el navegador.
   const urlMesa = (local, m) => `https://www.oralepadre.com/mesa/?l=${encodeURIComponent(local)}&m=${encodeURIComponent(m.id)}&k=${encodeURIComponent(m.qr_token || '')}`;
@@ -557,5 +568,5 @@
   // elegido otra cosa, se imprime una comanda con todo. Con pantalla de Comandas en cocina, elegir "No imprimir".
   const prefComanda = () => { const def = modo() === 'epson' || modo() === 'rawbt' ? 'separada' : 'no';   // por defecto: un ticket para cocina y otro para barra
     try { return localStorage.getItem('op-imprimir-comanda') || def; } catch (e) { return def; } };
-  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, restoComanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, cartaQr: l => CARTA_QR[l] || null, imprimirQrMesas: qrMesas, tieneTermica, _escpos: escpos });
+  Object.assign(window.OP, { imprimir, abrirCajon, ajustesImpresora, comandasPorPuesto, prefComanda, ticketComanda: comanda, restoComanda, ticketPrecuenta: precuenta, ticketFactura: factura, imprimirQrPedir: qrPedir, imprimirQrNavidad: qrNavidad, cartaQr: l => CARTA_QR[l] || null, imprimirQrMesas: qrMesas, tieneTermica, _escpos: escpos });
 })();

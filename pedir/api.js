@@ -248,6 +248,13 @@
     async cateringEstado() {},
     async enCasaPedidos() { return lee('op-demo-encasa', []); },
     async enCasaEstado(id, estado) { const l = lee('op-demo-encasa', []); const p = l.find(x => x.id === id); if (p) p.estado = estado; guarda('op-demo-encasa', l); },
+    async rascaPanel() { return lee('op-demo-rasca', null); },
+    async rascaGuardar(a, ps) { const d = lee('op-demo-rasca', null); Object.assign(d.ajustes, a); ps.forEach(p => Object.assign(d.premios.find(x => x.id === p.id), p)); guarda('op-demo-rasca', d); },
+    async rascaReenviar(id) { const d = lee('op-demo-rasca', null); d.ganadores.find(g => g.id === id).email_estado = 'enviado'; guarda('op-demo-rasca', d); },
+    async rascaPases(local, n) { return Array.from({ length: n }, (_, i) => 'DEMO' + String(i + 1).padStart(6, '0')); },
+    async rascaCanjear(codigo, local) { const d = lee('op-demo-rasca', { ganadores: [] }), c = 'NAVI-' + codigo.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^NAVI/, ''), g = d.ganadores.find(x => x.codigo === c);
+      if (!g) return { estado: 'no_existe' }; const v = { ...g, nombre: g.premio }; if (g.canjeado) return { ...v, estado: 'canjeado' }; if (g.solo_tomares && local !== 'tomares') return { ...v, estado: 'otro_local' };
+      g.canjeado = new Date().toISOString(); g.canjeado_local = local; guarda('op-demo-rasca', d); return { ...v, estado: 'canjeado', recien: true }; },
     async ajustesDelivery() { return lee('op-demo-deliv-ajustes', {}); },
     async guardarAjustesDelivery(d) { guarda('op-demo-deliv-ajustes', d); },
     async guardarCostes(local, costes) { const t = lee('op-demo-costes', {}); t[local] = t[local] || {};
@@ -804,6 +811,12 @@
     async cateringEstado(id, estado) { ok(await cliente().rpc('catering_estado', { p_id: id, p_estado: estado })); },
     async enCasaPedidos(desde) { const { data, error } = await cliente().rpc('en_casa_pedidos', desde ? { p_desde: desde } : {}); if (error) { if (/function|not find|does not exist|PGRST202/i.test(error.message + error.code)) return null; throw error; } return data || []; },
     async enCasaEstado(id, estado) { ok(await cliente().rpc('en_casa_estado', { p_id: id, p_estado: estado })); },
+    // Rasca de Navidad (SQL 106; si no está, el panel devuelve null)
+    async rascaPanel() { const { data, error } = await cliente().rpc('rasca_panel'); if (error) { if (/function|not find|does not exist|PGRST202/i.test(error.message + error.code)) return null; throw error; } return data; },
+    async rascaGuardar(a, ps) { ok(await cliente().rpc('rasca_guardar', { p_ajustes: a, p_premios: ps })); },
+    async rascaReenviar(id) { ok(await cliente().rpc('rasca_reenviar', { p_id: id })); },
+    async rascaPases(local, n) { return ok(await cliente().rpc('rasca_pases_nuevos', { p_local: local, p_n: n })); },
+    async rascaCanjear(codigo, local) { return ok(await cliente().rpc('rasca_canjear', { p_codigo: codigo, p_local: local })); },
     async costes(local) { return Object.fromEntries(ok(await cliente().from('costes_producto').select('producto,coste,fuente').eq('local', local)).map(r => [r.producto, r])); },
     async ajustesDelivery() { const r = ok(await cliente().from('delivery_ajustes').select('datos').maybeSingle()); return (r && r.datos) || {}; },
     async guardarAjustesDelivery(d) { ok(await cliente().rpc('guardar_ajustes_delivery', { p_datos: d })); },
