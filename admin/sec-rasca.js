@@ -1,7 +1,7 @@
 /* ÓRALE PADRE · admin · Rasca de Navidad
    Juego de www.oralepadre.com/rasca (Instagram) y del QR Navidad que se da en el local.
-   Quién ha ganado qué (email y código), qué se ha canjeado, cuántos premios quedan y con qué probabilidad sale cada uno.
-   Datos: rasca_panel(), rasca_guardar(), rasca_reenviar() (SQL 106, sólo encargados). */
+   Quién ha ganado qué (nombre, email y código), qué se ha canjeado, cuántos premios quedan y con qué probabilidad sale cada uno.
+   Datos: rasca_panel(), rasca_guardar(), rasca_reenviar() (SQL 106 y 107, sólo encargados). */
 (function () {
   'use strict';
   const { api, mensajeError } = window.OP;
@@ -17,15 +17,15 @@
 
   const estado = g => g.canjeado ? ['Canjeado', 'verde', fecha(g.canjeado) + ' · ' + local(g.canjeado_local)] : g.vale_hasta < hoy() ? ['Caducado', 'gris', ''] : ['Sin canjear', 'oro', 'Hasta el ' + fecha(g.vale_hasta + 'T12:00')];
   const pasa = g => (VER === 'todos' || (VER === 'canjeados' ? !!g.canjeado : VER === 'pendientes' ? !g.canjeado : VER === 'tomares' ? g.solo_tomares : g.email_estado !== 'enviado'))
-    && (!BUSCA || (g.email + ' ' + g.codigo + ' ' + g.premio).toLowerCase().includes(BUSCA));
+    && (!BUSCA || ((g.nombre || '') + ' ' + (g.apellidos || '') + ' ' + g.email + ' ' + g.codigo + ' ' + g.premio).toLowerCase().includes(BUSCA));
 
   function pintaLista() {
     const l = D.ganadores.filter(pasa);
-    $('#ra-lista').innerHTML = `<thead><tr><th>Email</th><th>Premio</th><th>Código</th><th>De dónde</th><th>Estado</th><th></th></tr></thead><tbody>${l.slice(0, 300).map(g => { const e = estado(g);
-      return `<tr><td><b>${esc(g.email || 'Email borrado')}</b><small>${fecha(g.reclamado)}, ${hora(g.reclamado)}${g.acepta_marketing ? ' · quiere promos' : ''}</small></td><td>${esc(g.premio)}</td><td><b>${esc(g.codigo)}</b></td>
+    $('#ra-lista').innerHTML = `<thead><tr><th>Quién</th><th>Premio</th><th>Código</th><th>De dónde</th><th>Estado</th><th></th></tr></thead><tbody>${l.slice(0, 300).map(g => { const e = estado(g);
+      return `<tr><td><b>${esc([g.nombre, g.apellidos].filter(Boolean).join(' ') || g.email || 'Datos borrados')}</b>${g.nombre && g.email ? `<small>${esc(g.email)}</small>` : ''}<small>${fecha(g.reclamado)}, ${hora(g.reclamado)}${g.acepta_marketing ? ' · quiere promos' : ''}</small></td><td>${esc(g.premio)}</td><td><b>${esc(g.codigo)}</b></td>
         <td>${g.origen === 'local' ? 'QR en ' + esc(local(g.local)) : 'Redes'}</td><td><span class="tag ${e[1]}">${e[0]}</span>${e[2] ? `<small>${esc(e[2])}</small>` : ''}</td>
         <td>${g.email_estado === 'enviado' ? '<small>Email enviado</small>' : `<span class="tag ${g.email_estado === 'error' ? 'rojo' : 'gris'}">${g.email_estado === 'error' ? 'El email falló' : 'Email pendiente'}</span>`}${g.email && !g.canjeado ? `<button class="b b-mini" type="button" data-rareenvia="${esc(g.id)}">Reenviar</button>` : ''}</td></tr>`; }).join('')
-      || `<tr><td colspan="6">${D.ganadores.length ? 'Nada con ese filtro.' : 'Todavía no ha jugado nadie. Cuando alguien deje su email, sale aquí con su premio.'}</td></tr>`}</tbody>`;
+      || `<tr><td colspan="6">${D.ganadores.length ? 'Nada con ese filtro.' : 'Todavía no ha jugado nadie. Cuando alguien rasque, sale aquí con sus datos y su premio.'}</td></tr>`}</tbody>`;
     $('#ra-cuantos').textContent = l.length > 300 ? `Se ven los 300 últimos de ${n(l.length)}. El CSV los lleva todos.` : '';
     document.querySelectorAll('[data-raver]').forEach(b => b.classList.toggle('activa', b.dataset.raver === VER));
   }
@@ -39,14 +39,14 @@
     $('#ra-cuerpo').innerHTML = `
       ${mal ? `<p class="aviso" role="alert">${mal === 1 ? 'Un email no ha salido' : mal + ' emails no han salido'}. Suele ser el saldo de Brevo: recárgalo y dale a Reenviar.</p>` : ''}
       <div class="kpis">
-        <div class="kpi"><small>Han rascado</small><b>${n(D.jugadas)}</b><span>${n(g.length)} dejaron su email</span></div>
+        <div class="kpi"><small>Han jugado</small><b>${n(D.jugadas)}</b><span>${n(g.length)} con sus datos</span></div>
         <div class="kpi"><small>Premios canjeados</small><b>${n(can)}</b><span>${g.length ? Math.round(can / g.length * 100) : 0} % de los recogidos</span></div>
         <div class="kpi"><small>Llevan a Tomares</small><b>${n(g.filter(x => x.solo_tomares).length)}</b><span>${n(g.filter(x => x.solo_tomares && x.canjeado).length)} ya han ido</span></div>
         <div class="kpi"><small>Quieren promos</small><b>${n(g.filter(x => x.acepta_marketing).length)}</b><span>Solo a estos se les puede escribir</span></div>
         <div class="kpi"><small>QR dados en el local</small><b>${n(D.pases)}</b><span>${n(D.pases_usados)} usados</span></div>
       </div>
       <div class="panel"><div class="panel-cab"><h2>Quién ha ganado</h2><button class="b b-mini" type="button" id="ra-csv">Descargar CSV</button></div>
-        <div class="filtros"><input type="search" id="ra-busca" placeholder="Buscar email, código o premio…" autocomplete="off" value="${esc(BUSCA)}">
+        <div class="filtros"><input type="search" id="ra-busca" placeholder="Buscar nombre, email o código…" autocomplete="off" value="${esc(BUSCA)}">
           ${[['todos', 'Todos'], ['pendientes', 'Sin canjear'], ['canjeados', 'Canjeados'], ['tomares', 'Tomares'], ['email', 'Email sin enviar']].map(x => `<button class="b b-mini" type="button" data-raver="${x[0]}">${x[1]}</button>`).join('')}</div>
         <details class="nota"><summary>Canjear un código desde aquí</summary><p>En los locales con nuestro TPV se canjea en el botón Navidad. Usa esto solo si el local no lo tiene.</p>
           <div class="filtros"><input type="text" id="ra-cod" autocomplete="off" spellcheck="false" maxlength="14" placeholder="NAVI-" aria-label="Código"><select id="ra-local" aria-label="Local del canje">${Object.entries(LOCALES).map(x => `<option value="${x[0]}">${x[1]}</option>`).join('')}</select><button class="b b-mini" type="button" id="ra-canjea">Canjear</button></div><p id="ra-canjeado" role="status"></p></details>
@@ -83,7 +83,7 @@
   }
   function csv() {
     const c = x => { let s = String(x ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const f = [['Email', 'Premio', 'Código', 'Origen', 'Fecha', 'Quiere promos', 'Vale hasta', 'Canjeado', 'Local del canje'], ...D.ganadores.filter(pasa).map(g => [g.email, g.premio, g.codigo, g.origen === 'local' ? 'QR ' + local(g.local) : 'Redes', fecha(g.reclamado), g.acepta_marketing ? 'Sí' : 'No', g.vale_hasta, g.canjeado ? fecha(g.canjeado) : '', g.canjeado ? local(g.canjeado_local) : ''])];
+    const f = [['Nombre', 'Apellidos', 'Email', 'Premio', 'Código', 'Origen', 'Fecha', 'Quiere promos', 'Vale hasta', 'Canjeado', 'Local del canje'], ...D.ganadores.filter(pasa).map(g => [g.nombre, g.apellidos, g.email, g.premio, g.codigo, g.origen === 'local' ? 'QR ' + local(g.local) : 'Redes', fecha(g.reclamado), g.acepta_marketing ? 'Sí' : 'No', g.vale_hasta, g.canjeado ? fecha(g.canjeado) : '', g.canjeado ? local(g.canjeado_local) : ''])];
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + f.map(x => x.map(c).join(';')).join('\r\n')], { type: 'text/csv' })); a.download = 'rasca-navidad.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   const sec = () => document.querySelector('[data-sec="rasca"]');
