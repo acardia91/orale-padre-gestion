@@ -359,6 +359,24 @@
   $('#qr-una').onclick = () => { const m = mesasConQR().find(x => x.id === $('#qr-mesa').value); if (!m) return;
     if (OP.imprimirQrMesas(LOCAL, [m], nombreLocal())) aviso(`🖨 QR de ${m.nombre}`); };
   $('#qr-pedir').onclick = () => { $('#dlg-qr').close(); OP.imprimirQrPedir(LOCAL); };
+  // Rasca de Navidad: QR de un solo uso para quien se va, y canje de los premios
+  const naviRes = (t, mal) => { const r = $('#navi-res'); r.textContent = t; r.hidden = !t; r.classList.toggle('navi-bien', !!t && !mal); };
+  $('#b-navi').onclick = () => { naviRes(''); $('#navi-cod').value = ''; $('#dlg-navi').showModal(); };
+  document.querySelectorAll('[data-navi]').forEach(b => { b.onclick = async () => {
+    b.disabled = true; naviRes('');
+    try { const l = await api.rascaPases(LOCAL, +b.dataset.navi); OP.imprimirQrNavidad(LOCAL, l); aviso(l.length > 1 ? `🖨 ${l.length} QR de Navidad` : '🖨 QR Navidad'); }
+    catch (e) { naviRes(/rasca_|PGRST202/i.test((e.message || '') + (e.code || '')) ? 'El juego de Navidad todavía no está activado.' : OP.mensajeError(e), true); }
+    b.disabled = false; }; });
+  const canjea = async () => {
+    const c = $('#navi-cod').value.trim(), b = $('#navi-canje'); if (c.replace(/[^a-z0-9]/gi, '').replace(/^navi/i, '').length !== 6) return naviRes('El código tiene 6 letras o números después de NAVI.', true);
+    b.disabled = true; naviRes('');
+    const dia = f => new Date(f.length > 10 ? f : f + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+    try { const v = await api.rascaCanjear(c, LOCAL);
+      if (v.recien) { naviRes(`VALE: ${v.nombre}. Queda canjeado. Aplícalo en la cuenta.`); $('#navi-cod').value = ''; }
+      else naviRes({ no_existe: 'Ese código no existe. Revísalo letra a letra.', canjeado: `Ya se usó${v.canjeado ? ' el ' + dia(v.canjeado) : ''}. No vale otra vez.`, aun_no: `Vale desde el ${v.vale_desde ? dia(v.vale_desde) : 'día siguiente'}: es para la próxima visita.`, caducado: 'Está caducado.', otro_local: `${v.nombre}: solo vale en Tomares. No se ha canjeado.` }[v.estado] || 'No se puede canjear.', true);
+    } catch (e) { naviRes(OP.mensajeError(e), true); } b.disabled = false; };
+  $('#navi-canje').onclick = canjea;
+  $('#navi-cod').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); canjea(); } };
   $('#b-impresora').onclick = () => OP.ajustesImpresora({ comandas: true, local: () => LOCAL, alCambiar: () => pintaPorImprimir() });
 
   /* ══ Comandas en papel (una sola tablet, sin pantalla en cocina) ══

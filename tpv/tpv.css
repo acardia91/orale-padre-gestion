@@ -693,3 +693,6 @@ button.e-volver{background:none;border:0;font-family:inherit;cursor:pointer}
 .bl-locales{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px 0 4px}
 .bl-locales button{padding:8px 12px;border-radius:999px;border:1px solid var(--borde);background:var(--blanco,#fff);font:inherit;font-size:14px;font-weight:700;color:var(--tinta-2,#4A3B3E);cursor:pointer}
 .bl-locales button.activo{background:var(--burdeos,#7C2430);border-color:var(--burdeos,#7C2430);color:#fff}
+
+/* Rasca de Navidad */
+#navi-res.navi-bien{background:#E3F1E6;color:#1F5B33;border-color:#9CCBA8;font-weight:700}

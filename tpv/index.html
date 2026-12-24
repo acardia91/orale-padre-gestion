@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="tpv.css?v=202612151932">
+<link rel="stylesheet" href="tpv.css?v=202612241700">
 <link rel="stylesheet" href="/pedir/estilo.css?v=202612151932">
 </head>
 <body>
@@ -89,6 +89,7 @@
       <button class="b b-ico b-nueva" id="b-llevar" type="button" title="Nueva cuenta para llevar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2"/></svg><span>Llevar</span></button>
       <button class="b b-ico b-rapido" id="b-rapido" type="button" title="Pedido rápido: apunta ya y al enviar o cobrar eliges si es para llevar, barra o mesa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Rápido</span></button>
       <button class="b b-ico b-qr" id="b-qr" type="button" title="Imprimir QR: el de cada mesa (pedir y pagar desde la mesa) o el de pedir para recoger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1M17 6h1M6 17h1M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3M20 17h1"/></svg><span>QR</span></button>
+      <button class="b b-ico" id="b-navi" type="button" title="Rasca de Navidad: dar un QR a quien se va o canjear un premio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a7 7 0 100-14 7 7 0 000 14zM10 7V4h4v3M8 13l2 2 2-2 2 2 2-2"/></svg><span>Navidad</span></button>
       <span class="b-sep" aria-hidden="true"></span>
       <button class="b b-ico" id="b-agotados" type="button" title="Marcar productos agotados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM5.6 5.6l12.8 12.8"/></svg><span>Agotados</span><em class="cnt" id="n-agotados" hidden></em></button>
       <button class="b b-ico" id="b-caja" type="button" title="Caja: arqueo, movimientos y cierre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2zM12 15a3 3 0 100-6 3 3 0 000 6M6 12h.01M18 12h.01"/></svg><span>Caja</span></button>
@@ -167,6 +168,20 @@
     <nav class="ag-cats" id="ag-cats" aria-label="Categorías"></nav>
     <div class="ag-lista" id="ag-lista"></div>
     <button class="b b-ok" value="ok">Hecho</button>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-navi">
+  <form method="dialog">
+    <h2>Rasca de Navidad</h2>
+    <h3 style="margin:10px 0 4px">Dar un QR al cliente</h3>
+    <p class="nota">Dáselo al terminar: rasca una bola y gana algo para su próxima visita. Cada QR sirve una sola vez.</p>
+    <div class="botones" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"><button class="b b-ok" type="button" data-navi="1">Imprimir QR Navidad</button><button class="b" type="button" data-navi="5">Imprimir 5</button></div>
+    <h3 style="margin:16px 0 4px">Canjear un premio</h3>
+    <label class="nota" for="navi-cod">Código del cliente (los 6 del final)</label>
+    <div class="botones" style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0"><input id="navi-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="NAVI-" style="flex:1 1 170px;min-height:48px;font-size:20px;font-weight:700;text-transform:uppercase"><button class="b b-ok" type="button" id="navi-canje">Canjear</button></div>
+    <p class="aviso" id="navi-res" role="status" hidden></p>
+    <div class="dlg-pie"><button class="b" value="cancel">Cerrar</button></div>
   </form>
 </dialog>
 
@@ -458,13 +473,13 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/pedir/api.js?v=202612151932"></script>
+<script src="/pedir/api.js?v=202612241700"></script>
 <script src="/pedir/acceso.js?v=202612151932"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="/pedir/ticket.js?v=202612151932"></script>
+<script src="/pedir/ticket.js?v=202612241700"></script>
 <script src="/pedir/plano.js?v=202612151932"></script>
 <script src="/pedir/ayuda.js?v=202612151932"></script>
-<script src="tpv.js?v=202612151932"></script>
+<script src="tpv.js?v=202612241700"></script>
 <script src="/pedir/rapido.js?v=202612151932"></script>
 </body>
 </html>
