@@ -8,7 +8,7 @@
   const dia = d => new Date(d).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' });
   const ESTADO = { pendiente_pago: ['Esperando pago', ''], nuevo: ['Nuevo', 'rojo'], preparando: ['Preparando', ''], listo: ['Listo', 'verde'], entregado: ['Entregado', 'gris'], cancelado: ['Cancelado', 'gris'] };
   const PAGO = { local: 'Paga al recoger', efectivo: 'Efectivo', tarjeta: 'Tarjeta', stripe: 'Online' };
-  let LOCAL, LOCALES = [], pedidos = [], rango = 'hoy', quitar = [], reloj = null;
+  let LOCAL, LOCALES = [], pedidos = [], dsg = null, rango = 'hoy', quitar = [], reloj = null;
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
 
   function calcRango(r) {
@@ -30,8 +30,18 @@
     const c = $('#pd-canal').value, e = $('#pd-estado').value;
     return pedidos.filter(p => (!c || p.canal === c) && (!e || (e === 'activos' ? ['nuevo', 'preparando', 'listo'].includes(p.estado) : p.estado === e)));
   }
+  const VALE = p => !['cancelado', 'pendiente_pago'].includes(p.estado);
+  function desglosa() {
+    if (dsg) return dsg; const { crea, corte } = OP.desglose, f = p => p.creado, sum = ps => ps.filter(VALE).reduce((s, p) => s + p.total, 0);
+    return dsg = crea({ el: '#pd-desglose', id: 'pedidos', titulo: 'Desglosa los pedidos', nota: 'Pulsa una fila y la lista enseña sólo esos. Los cancelados no suman en el importe.',
+      dims: [corte.turno(f), corte.dia(f), { id: 'canal', n: 'Canal', de: p => p.canal === 'web' ? 'Web (para recoger)' : 'Sala' }, { id: 'cobro', n: 'Cobro', de: p => p.pagado ? PAGO[p.pago_metodo] || p.pago_metodo || 'Cobrado' : p.canal === 'sala' ? 'En la cuenta de la mesa' : 'Sin cobrar' },
+        corte.importe(p => p.total), { id: 'local', n: 'Local', si: () => LOCAL === '*', de: p => nombreLocal(p.local) }],
+      valor: sum, texto: euros,
+      sub: ps => { const v = ps.filter(VALE).length, c = ps.filter(p => p.estado === 'cancelado').length; return `${v} ${v === 1 ? 'pedido' : 'pedidos'}${v ? ` · ${euros(Math.round(sum(ps) / v))} de media` : ''}${c ? ` · ${c} ${c === 1 ? 'cancelado' : 'cancelados'}` : ''}`; },
+      alFiltrar: () => pinta() });
+  }
   function pinta() {
-    const ps = filtrados(); const vivos = ps.filter(p => !['cancelado', 'pendiente_pago'].includes(p.estado));
+    desglosa().pon(filtrados()); const ps = dsg.filtra(filtrados()); const vivos = ps.filter(p => !['cancelado', 'pendiente_pago'].includes(p.estado));
     const k = (t, v, s) => `<div class="kpi"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
     const sinCobrar = vivos.filter(p => p.canal === 'web' && !p.pagado);
     $('#pd-kpis').innerHTML = k('Pedidos', vivos.length, euros(vivos.reduce((s, p) => s + p.total, 0))) +

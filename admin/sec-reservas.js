@@ -16,7 +16,25 @@
     [lista, mesas, local, horasDia] = await Promise.all([api.reservasEntre(LOCAL, d.toISOString(), h.toISOString()), mesas.length ? mesas : api.mesas(LOCAL),
       api.local(LOCAL), api.horasReserva ? api.horasReserva(LOCAL, dia, 1).catch(() => []) : []]);
     lista.sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
-    pinta(); pintaOcupacion(); pintaProximas();
+    pinta(); pintaOcupacion(); pintaProximas(); pintaDesglose();
+  }
+
+  /* ── Cómo reservan: los últimos 60 días, hasta ahora. Se pide una vez cada 5 minutos por local. ── */
+  let dsg = null, dsgDe = '', dsgHasta = 0;
+  async function pintaDesglose() {
+    if (dsgDe === LOCAL && Date.now() < dsgHasta) return; const L = dsgDe = LOCAL; dsgHasta = Date.now() + 300000;
+    const h = new Date(), d = new Date(h); d.setDate(d.getDate() - 60); d.setHours(0, 0, 0, 0); let rs;
+    try { rs = await api.reservasEntre(LOCAL, d.toISOString(), h.toISOString()); } catch (e) { dsgHasta = 0; return; }
+    if (L !== LOCAL) return;
+    const { crea, corte } = OP.desglose, f = r => r.fecha, van = xs => xs.filter(r => r.estado !== 'cancelada'), falta = xs => xs.filter(r => r.estado === 'no_show').length, pct = xs => van(xs).length ? falta(xs) * 100 / van(xs).length : 0;
+    const TAM = ['1 o 2 personas', '3 o 4 personas', '5 o 6 personas', '7 personas o más'], ANT = ['El mismo día', 'El día antes', 'De 2 a 6 días antes', 'Una semana antes o más'];
+    dsg = dsg || crea({ el: '#rv-desglose', id: 'reservas', titulo: 'Cómo reservan', nota: 'Los últimos 60 días. Sirve para saber cuándo pedir confirmación.',
+      dims: [{ id: 'origen', n: 'Por dónde', de: r => r.origen === 'web' ? 'Web' : r.origen === 'telefono' ? 'Teléfono' : 'En el local' }, corte.turno(f), corte.dia(f), { id: 'tam', n: 'Grupo', orden: TAM, de: r => TAM[r.personas <= 2 ? 0 : r.personas <= 4 ? 1 : r.personas <= 6 ? 2 : 3] },
+        { id: 'ant', n: 'Antelación', orden: ANT, de: r => { if (!r.creado) return null; const c = x => Date.parse(OP.desglose.cuando(x).dia), n = Math.round((c(r.fecha) - c(r.creado)) / 864e5); return ANT[n <= 0 ? 0 : n === 1 ? 1 : n < 7 ? 2 : 3]; } }],
+      valor: xs => van(xs).length, texto: n => `${n} ${n === 1 ? 'reserva' : 'reservas'}`,
+      sub: xs => { const v = van(xs), c = xs.length - v.length; return `${v.reduce((s, r) => s + r.personas, 0)} comensales · ${falta(xs) ? `${falta(xs)} no ${falta(xs) === 1 ? 'vino' : 'vinieron'} (${Math.round(pct(xs))} %)` : 'nadie faltó'}${c ? ` · ${c} ${c === 1 ? 'cancelada' : 'canceladas'}` : ''}`; },
+      frase: F => { const todas = F.flatMap(x => x.xs), G = F.filter(x => x.v >= 8 && falta(x.xs) > 1).sort((a, b) => pct(b.xs) - pct(a.xs))[0]; return G && pct(G.xs) >= 8 && pct(G.xs) >= pct(todas) * 1.4 ? `Donde más se falta: «${G.k.replace(/ \(.*\)$/, '')}», ${Math.round(pct(G.xs))} de cada 100 reservas. Ahí compensa confirmar por teléfono.` : ''; } });
+    dsg.pon(rs);
   }
 
   /* ── Próximas reservas: de hoy (desde la medianoche) a 90 días, agrupadas por día ── */

@@ -8,7 +8,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = d => new Date(d).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const iso = d => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 10); };
-  let LOCAL, LOCALES = [], tickets = [], prodImp = [], cuentasR = [], delivProd = [], rango = 'mes';
+  let LOCAL, LOCALES = [], todos = [], tickets = [], dsg = null, prodImp = [], cuentasR = [], delivProd = [], rango = 'mes';
   const PAGO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', stripe: 'Online', invitacion: 'Invitación', mixto: 'Mixto' };
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
   const propio = t => t.origen !== 'lastapp';
@@ -39,7 +39,7 @@
         desglose_iva: [{ tipo: 10, base: v.base, cuota: v.cuota }], metodo: v.metodo || 'sin_detalle', lineas: [], descuento: 0 }));
       return { ts: ts.map(t => ({ ...t, local: id })).concat(importadas), ps, cs, pimp };
     }));
-    tickets = res.flatMap(r => r.ts).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+    todos = res.flatMap(r => r.ts).sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
     // Un tramo importado de varios días (p. ej. el CSV del mes) se reparte por días: sólo cuenta la parte que cae dentro del periodo elegido.
     const dIni = iso(desde), dFin = iso(hasta), diasEntre = (a, b) => Math.max(0, (new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000);
     prodImp = res.flatMap(r => r.pimp).map(p => { const largo = diasEntre(p.desde, p.hasta) || 1, dentro = diasEntre(p.desde > dIni ? p.desde : dIni, p.hasta < dFin ? p.hasta : dFin), f = Math.min(1, dentro / largo);
@@ -47,7 +47,22 @@
     cuentasR = res.flatMap(r => r.cs);
     // Productos de Uber y Glovo (pedido a pedido) del mismo periodo, sólo para «Lo más vendido».
     try { const dv = await api.deliveryEntre(iso(desde), iso(ult)); delivProd = dv.filter(r => ids.includes(r.local)).flatMap(r => ((r.detalle && r.detalle.productos) || []).map(x => ({ ...x, plataforma: r.plataforma }))); } catch (e) { delivProd = []; }
-    pintaKpis(); pintaLocales(); pintaHoras(); pintaTop(); pintaFacturas(); pintaAnul(res.flatMap(r => r.ps), res.flatMap(r => r.cs));
+    desglosa().pon(todos); pintaTodo(); pintaAnul(res.flatMap(r => r.ps), res.flatMap(r => r.cs));
+  }
+
+  // «todos» son las ventas del periodo; «tickets», las que se ven (todas o sólo las del segmento pulsado).
+  function pintaTodo() { tickets = dsg.filtra(todos); pintaKpis(); pintaLocales(); pintaHoras(); pintaTop(); pintaFacturas(); }
+  const COBRO = { efectivo: 'Sólo efectivo', tarjeta: 'Sólo tarjeta', stripe: 'Online (web)', mixto: 'Mixto (efectivo y tarjeta)', invitacion: 'Invitación', sin_detalle: 'Sin indicar' };
+  function desglosa() {
+    if (dsg) return dsg; const { crea, corte, diasDistintos } = OP.desglose, f = t => t.fecha, sum = ts => ts.reduce((s, t) => s + t.total, 0), tm = ts => Math.round(sum(ts) / (ts.length || 1));
+    return dsg = crea({ el: '#r-desglose', id: 'resumen', titulo: 'Desglosa las ventas', nota: 'Elige por qué cortar y pulsa una fila: las cifras, las horas, los productos y las facturas enseñan sólo eso. Son las ventas del local, sin Uber ni Glovo.',
+      dims: [corte.turno(f), corte.dia(f), { id: 'canal', n: 'Sala o web', de: t => !propio(t) ? 'Last App' : t.cuenta_id ? 'Sala' : 'Web y para recoger' }, { id: 'cobro', n: 'Cobro', de: t => COBRO[t.metodo] || t.metodo },
+        corte.importe(t => t.total), { id: 'local', n: 'Local', si: () => LOCAL === '*', de: t => nombreLocal(t.local) }],
+      valor: sum, texto: euros,
+      sub: (ts, d) => `${ts.length} ${ts.length === 1 ? 'cuenta' : 'cuentas'} · ticket medio ${euros(tm(ts))}${d.id === 'dia' ? ` · ${euros(Math.round(sum(ts) / diasDistintos(ts, f)))} de media por día` : ''}`,
+      frase: (F, d) => { if (d.id === 'importe') return ''; const G = F.filter(x => x.xs.length >= 10); if (G.length < 2) return ''; const c = x => x.k.replace(/ \(.*\)$/, ''), o = G.slice().sort((a, b) => tm(b.xs) - tm(a.xs)), a = o[0], z = o[o.length - 1], dif = tm(a.xs) - tm(z.xs);
+        return dif >= Math.max(150, tm(z.xs) * .06) ? `El ticket medio más alto está en «${c(a)}» (${euros(tm(a.xs))}) y el más bajo en «${c(z)}» (${euros(tm(z.xs))}): ${euros(dif)} de diferencia por cuenta.` : ''; },
+      alFiltrar: () => { verTodas = false; pintaTodo(); } });
   }
 
   function pintaKpis() {
@@ -66,7 +81,7 @@
         const con = cuentasR.filter(c => c.comensales && c.estado === 'cobrada'); const ids = new Set(con.map(c => c.id));
         const gasto = tickets.filter(t => ids.has(t.cuenta_id)).reduce((s, t) => s + t.total, 0); const pers = con.reduce((s, c) => s + c.comensales, 0);
         const propinas = tickets.reduce((s, t) => s + (t.propina || 0), 0);
-        return k('Gasto por comensal', pers ? euros(Math.round(gasto / pers)) : '—', pers ? `${pers} comensales en ${con.length} mesas` : 'Apunta los comensales al abrir la mesa en el TPV') +
+        return (dsg.hay() ? '' : k('Gasto por comensal', pers ? euros(Math.round(gasto / pers)) : '—', pers ? `${pers} comensales en ${con.length} mesas` : 'Apunta los comensales al abrir la mesa en el TPV')) +
                (propinas ? k('Propinas', euros(propinas), 'Aparte de las ventas (no llevan IVA)') : '');
       })() +
       k('Base imponible', euros(base), (hayImp ? 'Last App: IVA estimado al 10% · ' : '') + Object.keys(iva).map(t => `${t}%: ${euros(iva[t].base)}`).join(' · ')) +
@@ -109,12 +124,13 @@
     const m = new Map(); const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^burro\s+/, '').trim();
     const suma = (nombre, u, imp) => { const k = norm(nombre); const x = m.get(k) || { nombre, u: 0, imp: 0 }; x.u += u; x.imp += imp; m.set(k, x); };
     tickets.forEach(t => t.lineas.forEach(l => suma(l.nombre, l.cantidad, l.unitario * l.cantidad)));
-    prodImp.forEach(p => suma(p.producto, p.unidades, p.importe));
-    delivProd.forEach(p => { const nom = String(p.nombre || p.producto || '').split('·')[0].trim(); if (nom) suma(nom, +(p.uds || 0), Math.round((+p.ventas_eur || 0) * 100)); });
+    const solo = dsg.hay();   // con un segmento elegido sólo valen los tickets: Last App y delivery vienen sin hora ni cobro
+    if (!solo) prodImp.forEach(p => suma(p.producto, p.unidades, p.importe));
+    if (!solo) delivProd.forEach(p => { const nom = String(p.nombre || p.producto || '').split('·')[0].trim(); if (nom) suma(nom, +(p.uds || 0), Math.round((+p.ventas_eur || 0) * 100)); });
     const top = [...m.values()].sort((a, b) => b.imp - a.imp).slice(0, 12);
     $('#r-top').innerHTML = top.length ? `<thead><tr><th>Producto</th><th class="num">Uds.</th><th class="num">Importe</th></tr></thead><tbody>` +
       top.map(x => `<tr><td>${esc(x.nombre)}</td><td class="num">${x.u}</td><td class="num">${euros(x.imp)}</td></tr>`).join('') + '</tbody>' +
-      ((prodImp.length || delivProd.length) ? `<tfoot><tr><td colspan="3" class="nota">Incluye ${[prodImp.length ? `productos de Last App (${[...new Set(prodImp.map(p => p.desde + ' → ' + p.hasta))].join(', ')})` : '', delivProd.length ? 'pedidos de Uber Eats y Glovo' : ''].filter(Boolean).join(' y ')}.</td></tr></tfoot>` : '')
+      (!solo && (prodImp.length || delivProd.length) ? `<tfoot><tr><td colspan="3" class="nota">Incluye ${[prodImp.length ? `productos de Last App (${[...new Set(prodImp.map(p => p.desde + ' → ' + p.hasta))].join(', ')})` : '', delivProd.length ? 'pedidos de Uber Eats y Glovo' : ''].filter(Boolean).join(' y ')}.</td></tr></tfoot>` : '')
       : '<tbody><tr><td class="nota">Sin ventas en este periodo.</td></tr></tbody>';
   }
 
@@ -147,7 +163,7 @@
 
   // CSV para la gestoría: sólo facturas propias (las de Last App las da Last App).
   function csv() {
-    const propias = tickets.filter(propio);
+    const propias = todos.filter(propio);   // siempre el periodo entero, aunque se esté mirando un segmento
     if (!propias.length) { alert('No hay facturas propias en este periodo. Las ventas de Last App se descargan desde Last App.'); return; }
     const n = c => (c / 100).toFixed(2).replace('.', ',');
     const tipos = [...new Set(propias.flatMap(t => t.desglose_iva.map(d => d.tipo)))].sort((a, b) => a - b);
@@ -192,12 +208,12 @@
     };
     $('#r-facturas').addEventListener('click', e => {
       if (e.target.closest('[data-vermas]')) { verTodas = true; pintaFacturas(); return; }
-      const b = e.target.closest('[data-ver]'); if (b) { OP.imprimir(OP.ticketFactura(tickets.find(t => t.id === b.dataset.ver))); return; }
+      const b = e.target.closest('[data-ver]'); if (b) { OP.imprimir(OP.ticketFactura(todos.find(t => t.id === b.dataset.ver))); return; }
       // Pulsar la fila: se despliega debajo lo que pidieron (y se pliega al volver a pulsar).
       const tr = e.target.closest('tr[data-fila]'); if (!tr) return;
       const sig = tr.nextElementSibling;
       if (sig && sig.classList.contains('r-det')) { sig.remove(); tr.classList.remove('abierta'); return; }
-      const t = tickets.find(x => x.id === tr.dataset.fila); if (!t) return;
+      const t = todos.find(x => x.id === tr.dataset.fila); if (!t) return;
       const lin = (t.lineas || []).map(l => `<li><span><b>${l.cantidad}×</b> ${esc(l.nombre)}`
         + `${(l.opciones || []).filter(o => !/^sin extras$/i.test(o.nombre)).map(o => `<small>+ ${esc(o.nombre)}</small>`).join('')}`
         + `${l.dto ? `<small>${l.dto === 100 ? 'Invitado' : 'Dto. ' + l.dto + ' %'}</small>` : ''}${l.nota ? `<small>Nota: ${esc(l.nota)}</small>` : ''}</span>`

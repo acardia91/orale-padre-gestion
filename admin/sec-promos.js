@@ -5,7 +5,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const aCent = v => { const n = Math.round(parseFloat(String(v).replace(',', '.')) * 100); return isNaN(n) ? null : n; };
-  let LOCAL, promos = [], carta = null, editando = null;
+  let LOCAL, dsg = null, promos = [], carta = null, editando = null;
 
   const describe = p => p.tipo === 'porcentaje' ? `${p.valor}% en toda la cuenta`
     : p.tipo === 'importe' ? `${euros(p.valor)} de descuento`
@@ -19,6 +19,7 @@
     try {
       [promos, carta, tickets] = await Promise.all([api.promociones(LOCAL), api.carta(LOCAL), api.ticketsEntre(LOCAL, desde.toISOString(), hasta.toISOString())]);
     } catch (ex) { $('#pm-error').textContent = mensajeError(ex); $('#pm-error').hidden = false; return; }
+    pintaDesglose(tickets);
     const uso = id => { const ts = tickets.filter(t => t.promocion && t.promocion.id === id); return { n: ts.length, d: ts.reduce((s, t) => s + (t.descuento || 0), 0) }; };
     $('#pm-lista').innerHTML = `<thead><tr><th>Código</th><th>Nombre</th><th>Qué hace</th><th>Nota</th><th class="num">Usos (30 días)</th><th class="num">Descontado</th><th>Activa</th></tr></thead><tbody>` +
       (promos.map(p => { const u = uso(p.id); return `<tr data-pm="${esc(p.id)}" class="${p.activa ? '' : 'apagado'}" style="cursor:pointer">
@@ -26,6 +27,16 @@
         <td class="num">${u.n}</td><td class="num">${euros(u.d)}</td>
         <td><label class="switch" title="${p.activa ? 'Activa' : 'Pausada'}"><input type="checkbox" data-pmact="${esc(p.id)}" ${p.activa ? 'checked' : ''} aria-label="Activa"><span></span></label></td></tr>`; }).join('')
       || '<tr><td colspan="7" class="nota">No hay promociones.</td></tr>') + '</tbody>';
+  }
+  /* ── Qué tal funcionan: las cuentas con promoción de los últimos 30 días ── */
+  function pintaDesglose(tickets) {
+    const { crea, corte } = OP.desglose, f = t => t.fecha, sum = ts => ts.reduce((s, t) => s + t.total, 0), dto = ts => ts.reduce((s, t) => s + (t.descuento || 0), 0), tm = ts => ts.length ? Math.round(sum(ts) / ts.length) : 0;
+    const con = tickets.filter(t => t.promocion), sin = tickets.filter(t => !t.promocion && t.metodo !== 'invitacion'), k = (t, v, s) => `<div class="kpi"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
+    $('#pm-kpis').innerHTML = !con.length ? '' : k('Cuentas con promoción', con.length, `${(con.length * 100 / tickets.length).toFixed(1).replace('.', ',')} % de las cuentas, últimos 30 días`) + k('Ticket medio con promoción', euros(tm(con)), `Ya con el descuento quitado. Sin promoción: ${euros(tm(sin))}`) + k('Descontado', euros(dto(con)), `${euros(Math.round(dto(con) / con.length))} por cuenta`);
+    dsg = dsg || crea({ el: '#pm-desglose', id: 'promos', titulo: 'Cuándo se usan', nota: 'Cuentas del TPV con promoción, últimos 30 días.',
+      dims: [{ id: 'promo', n: 'Promoción', de: t => t.promocion.codigo || t.promocion.nombre || 'Sin código' }, corte.turno(f), corte.dia(f), { id: 'canal', n: 'Sala o web', de: t => t.cuenta_id ? 'Sala' : 'Web y para recoger' }],
+      valor: ts => ts.length, texto: n => `${n} ${n === 1 ? 'uso' : 'usos'}`, sub: ts => `Venta ${euros(sum(ts))} · descontado ${euros(dto(ts))} · ticket medio ${euros(tm(ts))}` });
+    dsg.pon(con);
   }
   $('#pm-lista').addEventListener('click', e => { if (e.target.closest('.switch')) return; const tr = e.target.closest('[data-pm]'); if (tr) abrir(tr.dataset.pm); });
   $('#pm-lista').addEventListener('change', async e => {

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="admin.css?v=202612170933">
 <link rel="stylesheet" href="/pedir/estilo.css?v=202612170933">
 <link rel="stylesheet" href="admin-extra.css?v=202612170933">
-<link rel="stylesheet" href="admin-nuevo.css?v=202612251130">
+<link rel="stylesheet" href="admin-nuevo.css?v=202612251300">
 <link rel="stylesheet" href="futuro.css?v=202612221300">
 <link rel="stylesheet" href="pantallas.css?v=202612241200">
 </head>
@@ -121,20 +121,22 @@
         <input type="date" id="r-desde" aria-label="Desde"><input type="date" id="r-hasta" aria-label="Hasta">
       </div>
     </header>
+    <p class="dsg-solo" data-dsg="resumen" hidden></p>
     <div class="kpis" id="r-kpis"></div>
+    <div class="panel dsg" id="r-desglose" hidden></div>
     <div class="panel" id="r-gestoria">
       <div class="panel-cab"><h2>Paquete para la gestoría</h2>
         <div class="botones"><input type="month" id="r-gmes" aria-label="Mes para la gestoría">
           <button class="b b-mini b-ok" type="button" id="r-gexcel">Descargar Excel del mes</button></div></div>
       <p class="nota" style="margin-top:0" id="r-gnota">Un Excel con todo el mes del local elegido (o de todos): resumen por local, facturas emitidas con su IVA, facturas con NIF, ventas por día, cierres de caja, Uber y Glovo, y las ventas de Last App. Es lo que hay que mandar a la gestoría cada mes.</p>
     </div>
-    <div class="panel" id="r-locales-panel" hidden><h2>Por local</h2><div class="tabla-wrap"><table class="tabla" id="r-locales"></table></div></div>
+    <div class="panel" id="r-locales-panel" hidden><h2>Por local <span class="dsg-solo" data-dsg="resumen" hidden></span></h2><div class="tabla-wrap"><table class="tabla" id="r-locales"></table></div></div>
     <div class="dos-col">
-      <div class="panel"><h2>Ventas por hora</h2><div class="barras" id="r-horas"></div></div>
-      <div class="panel"><h2>Lo más vendido</h2><table class="tabla" id="r-top"></table></div>
+      <div class="panel"><h2>Ventas por hora <span class="dsg-solo" data-dsg="resumen" hidden></span></h2><div class="barras" id="r-horas"></div></div>
+      <div class="panel"><h2>Lo más vendido <span class="dsg-solo" data-dsg="resumen" hidden></span></h2><table class="tabla" id="r-top"></table></div>
     </div>
     <div class="panel">
-      <div class="panel-cab"><h2>Facturas simplificadas</h2>
+      <div class="panel-cab"><h2>Facturas simplificadas <span class="dsg-solo" data-dsg="resumen" hidden></span></h2>
         <button class="b b-mini" type="button" id="r-csv">Exportar para la gestoría (CSV)</button></div>
       <div class="tabla-wrap"><table class="tabla" id="r-facturas"></table></div>
     </div>
@@ -398,7 +400,9 @@
       <select id="pd-canal" aria-label="Canal"><option value="">Web y sala</option><option value="web">Sólo web (para recoger)</option><option value="sala">Sólo sala</option></select>
       <select id="pd-estado" aria-label="Estado"><option value="">Todos los estados</option><option value="activos">En marcha</option><option value="pendiente_pago">Esperando pago online</option><option value="entregado">Entregados</option><option value="cancelado">Cancelados</option></select>
     </div>
+    <p class="dsg-solo" data-dsg="pedidos" hidden></p>
     <div class="kpis" id="pd-kpis"></div>
+    <div class="panel dsg" id="pd-desglose" hidden></div>
     <div class="panel"><div class="tabla-wrap pd-alto"><table class="tabla" id="pd-lista"></table></div></div>
     <div class="cv-bloque" id="pd-claves"></div>
   </section>
@@ -714,7 +718,9 @@
       <div class="cab-acc"><button class="b b-ok" type="button" id="pm-nueva">+ Nueva promoción</button></div>
     </header>
     <p class="aviso" id="pm-error" role="alert" hidden></p>
+    <div class="kpis" id="pm-kpis"></div>
     <div class="panel"><div class="tabla-wrap"><table class="tabla" id="pm-lista"></table></div></div>
+    <div class="panel dsg" id="pm-desglose" hidden></div>
   </section>
 
   <!-- ══ RESERVAS ══ -->
@@ -734,6 +740,7 @@
     <div class="kpis" id="rv-kpis"></div>
     <div class="panel"><h2>Ocupación por horas</h2><p class="nota">Comensales sentados a cada hora (cada reserva ocupa la mesa el tiempo de "duración") frente al aforo.</p><div class="rv-ocup" id="rv-ocup"></div></div>
     <div class="panel"><div class="tabla-wrap"><table class="tabla" id="rv-lista"></table></div></div>
+    <div class="panel dsg" id="rv-desglose" hidden></div>
     <details class="panel rv-ajustes"><summary><h2>Ajustes de reservas online</h2></summary>
       <p class="nota">Turnos por día (si un día lo dejas vacío, se usa el horario del local). Escribe las franjas así: <b>13:30-16:00, 20:30-23:30</b>. Pon <b>cerrado</b> para no aceptar reservas ese día.</p>
       <div class="rv-turnos" id="rv-turnos"></div>
@@ -772,7 +779,9 @@
       <div class="cab-acc"><button class="b b-mini" type="button" id="cl-csv">Exportar CSV</button></div>
     </header>
     <div class="filtros" style="margin-top:16px"><input type="search" id="cl-buscar" placeholder="Buscar por nombre, teléfono o email…" autocomplete="off"></div>
+    <p class="dsg-solo" data-dsg="clientes" hidden></p>
     <div class="kpis" id="cl-kpis"></div>
+    <div class="panel dsg" id="cl-desglose" hidden></div>
     <div class="panel"><div class="tabla-wrap"><table class="tabla" id="cl-lista"></table></div></div>
   </section>
 
@@ -788,7 +797,8 @@
       </div>
     </header>
     <div class="kpis" id="ct-kpis"></div>
-    <div class="panel"><h2 style="margin:0 0 10px">Avisos y registro</h2>
+    <div class="panel dsg" id="ct-desglose" hidden></div>
+    <div class="panel"><h2 style="margin:0 0 10px">Avisos y registro <span class="dsg-solo" data-dsg="control" hidden></span></h2>
       <div class="filtros"><select id="ct-tipo" aria-label="Tipo">
         <option value="">Todo</option><option value="linea_anulada">Productos quitados</option><option value="cuenta_anulada">Cuentas anuladas</option>
         <option value="pedido_cancelado">Pedidos web cancelados</option><option value="precuenta">Pre-cuentas</option><option value="pin_fallido">Claves fallidas</option>
@@ -1183,7 +1193,8 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="/pedir/factura.js?v=202612170933"></script>
 <script src="sec-plano.js?v=202612170933"></script>
 <script src="gestoria.js?v=202612221000"></script>
-<script src="sec-resumen.js?v=202612251130"></script>
+<script src="desglose.js?v=202612251300"></script>
+<script src="sec-resumen.js?v=202612251300"></script>
 <script src="sec-facturas.js?v=202612170933"></script>
 <script src="sec-carta.js?v=202612170933"></script>
 <script src="sec-escandallos.js?v=202612221300"></script>
@@ -1199,10 +1210,10 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="sec-rasca.js?v=202612241930"></script>
 <script src="sec-biblioteca.js?v=202612221000"></script>
 <script src="sec-local.js?v=202612170933"></script>
-<script src="sec-pedidos.js?v=202612221900"></script>
-<script src="sec-reservas.js?v=202612170933"></script>
-<script src="sec-clientes.js?v=202612170933"></script>
-<script src="sec-control.js?v=202612170933"></script>
+<script src="sec-pedidos.js?v=202612251300"></script>
+<script src="sec-reservas.js?v=202612251300"></script>
+<script src="sec-clientes.js?v=202612251300"></script>
+<script src="sec-control.js?v=202612251300"></script>
 <script src="claves.js?v=202612221300"></script>
 <script src="datos-diarios.js?v=202612221000"></script>
 <script src="sec-evolucion.js?v=202612221000"></script>
@@ -1211,7 +1222,7 @@ lale,Lale,1234,encargado,San Luis,"San Luis|Los Remedios"</pre>
 <script src="moderno.js?v=202612170933"></script>
 <script src="sec-delivery-mes.js?v=202612170933"></script>
 <script src="sec-delivery.js?v=202612222000"></script>
-<script src="sec-promos.js?v=202612170933"></script>
+<script src="sec-promos.js?v=202612251300"></script>
 <script src="sec-informes.js?v=202612221100"></script>
 <script src="sec-resenas.js?v=202612170933"></script>
 <script src="sec-equipo.js?v=202612170933"></script>

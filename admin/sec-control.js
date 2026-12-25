@@ -10,7 +10,7 @@
     linea_anulada: ['Producto quitado', 'rojo'], cuenta_anulada: ['Cuenta anulada', 'rojo'], pedido_cancelado: ['Pedido web cancelado', ''], lineas_pasadas: ['Productos pasados de cuenta', ''], cuentas_juntadas: ['Mesas juntadas', ''], movimiento_caja: ['Movimiento de caja', ''], descuento_linea: ['Descuento en producto', 'rojo'], pago_mesa_online: ['Pagado desde el móvil', ''], pago_mesa_error: ['Pago del móvil con error: devolver', 'rojo'],
     precuenta: ['Pre-cuenta impresa', 'gris'], entrada: ['Entrada al TPV (PIN)', 'gris'], pin_fallido: ['Clave fallida', 'rojo'], cierre_caja: ['Cierre de caja', 'verde'], pin_cambiado: ['Clave cambiada', 'gris'],
   };
-  let LOCAL, LOCALES = [], rango = '7', lista = [], cierres = [];
+  let LOCAL, LOCALES = [], rango = '7', lista = [], dsg = null, cierres = [];
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
 
   function calcRango(r) {
@@ -23,7 +23,18 @@
     const [d, h] = calcRango(rango); const loc = LOCAL === '*' ? null : LOCAL;
     try { [lista, cierres] = await Promise.all([api.auditoria(loc, d, h), api.cierres(loc, d, h)]); }
     catch (ex) { $('#ct-lista').innerHTML = `<tbody><tr><td class="nota">${esc(mensajeError(ex))}</td></tr></tbody>`; return; }
-    pinta();
+    desglosa().pon(lista.filter(x => OJO.includes(x.accion))); pinta();
+  }
+  // Sólo lo que conviene mirar: ni entradas, ni pre-cuentas, ni cierres.
+  const OJO = ['linea_anulada', 'cuenta_anulada', 'descuento_linea', 'pedido_cancelado', 'pin_fallido', 'pago_mesa_error'];
+  const nom = e => e ? String(e).split('@')[0].replace(/^orale\.padre\.food\+/, '') : 'Sin identificar';
+  function desglosa() {
+    if (dsg) return dsg; const { crea, corte } = OP.desglose, f = x => x.cuando;
+    return dsg = crea({ el: '#ct-desglose', id: 'control', titulo: 'Dónde se concentran los avisos', nota: 'Pulsa una fila y el registro enseña sólo eso. Un número alto no es una falta: quien más atiende, más corrige.',
+      dims: [{ id: 'que', n: 'Qué', de: x => (ACC[x.accion] || [x.accion])[0] }, { id: 'quien', n: 'Quién', de: x => nom(x.usuario) }, { id: 'autoriza', n: 'Quién autoriza', de: x => x.autorizado ? nom(x.autorizado) : 'Sin autorización' }, corte.turno(f), corte.dia(f), { id: 'local', n: 'Local', si: () => LOCAL === '*', de: x => nombreLocal(x.local) }],
+      valor: xs => xs.length, texto: n => String(n),
+      sub: xs => { const i = xs.reduce((s, x) => s + Math.abs(x.importe || 0), 0), p = xs.filter(x => x.detalle && x.detalle.precuenta_impresa).length; return `${i ? euros(i) : 'Sin importe'}${p ? ` · ${p} tras imprimir la pre-cuenta` : ''}`; },
+      alFiltrar: () => pinta() });
   }
   function pinta() {
     const n = a => lista.filter(x => x.accion === a);
@@ -39,7 +50,7 @@
       k('Claves fallidas', n('pin_fallido').length) +
       k('Cierres de caja', cierres.length, cierres.length ? `faltan ${euros(-falta)} · sobran ${euros(sobra)}` : '', falta < -2000 ? 'alerta' : '');
     const tipo = $('#ct-tipo').value; const varios = LOCAL === '*';
-    const filas = lista.filter(x => !tipo || x.accion === tipo);
+    const filas = (dsg.hay() ? dsg.filtra(lista.filter(x => OJO.includes(x.accion))) : lista).filter(x => !tipo || x.accion === tipo);
     $('#ct-lista').innerHTML = `<thead><tr><th>Cuándo</th>${varios ? '<th>Local</th>' : ''}<th>Qué</th><th>Detalle</th><th class="num">Importe</th><th>Quién</th><th>Autoriza</th><th>Motivo</th></tr></thead><tbody>` +
       (filas.map(x => {
         const [t, c] = ACC[x.accion] || [x.accion, '']; const d = x.detalle || {};

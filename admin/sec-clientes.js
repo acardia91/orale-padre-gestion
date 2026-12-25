@@ -5,15 +5,32 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = d => d ? new Date(d).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
-  let LOCALES = [], lista = [], actual = null, tBuscar = null;
+  let LOCALES = [], todos = [], lista = [], dsg = null, actual = null, tBuscar = null;
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
 
   async function cargar() {
-    try { lista = await api.listarClientes($('#cl-buscar').value.trim()); }
+    try { todos = await api.listarClientes($('#cl-buscar').value.trim()); }
     catch (ex) { $('#cl-lista').innerHTML = `<tbody><tr><td class="nota">${esc(mensajeError(ex))}</td></tr></tbody>`; return; }
+    desglosa().pon(todos); pinta();
+  }
+  // Cada cliente cae en un solo grupo, según cuánto pide y cuánto hace que no viene.
+  const GRUPO = ['Habituales: 3 pedidos o más', 'Repiten: 2 pedidos', 'Han pedido una vez', 'Se enfrían: más de 45 días sin venir', 'Dormidos: más de 90 días sin venir', 'Reservan, pero no piden', 'Aún sin pedir'];
+  const grupo = c => { if (!(c.pedidos > 0)) return GRUPO[c.reservas > 0 ? 5 : 6]; const d = (Date.now() - new Date(c.ultimo)) / 864e5; return GRUPO[d > 90 ? 4 : d > 45 ? 3 : c.pedidos >= 3 ? 0 : c.pedidos >= 2 ? 1 : 2]; };
+  function desglosa() {
+    if (dsg) return dsg; const T = OP.desglose.tramos([0, 20, 50, 100, 200], '€'), gas = cs => cs.reduce((s, c) => s + +c.gastado, 0);
+    return dsg = OP.desglose.crea({ el: '#cl-desglose', id: 'clientes', titulo: 'Qué clientes tienes', nota: 'Pulsa un grupo para ver sólo esos y exportarlos. Escribe ofertas sólo a quien las acepta.',
+      dims: [{ id: 'grupo', n: 'Cómo vienen', orden: GRUPO, de: grupo }, { id: 'gasto', n: 'Lo que gastan', orden: ['Sin gasto', ...T.orden], de: c => +c.gastado ? T.de(+c.gastado / 100) : 'Sin gasto' },
+        { id: 'ofertas', n: 'Ofertas', de: c => c.acepta_marketing ? 'Aceptan ofertas' : 'No las aceptan' }, { id: 'novino', n: 'Faltas', de: c => +c.no_shows ? 'Han faltado a una reserva' : 'Sin faltas' }, { id: 'local', n: 'Local', de: c => (c.locales || []).map(nombreLocal) }],
+      valor: cs => cs.length, texto: n => String(n),
+      sub: cs => { const g = gas(cs), o = cs.filter(c => c.acepta_marketing).length; return `${g ? `Han gastado ${euros(g)} · ${euros(Math.round(g / cs.length))} por cliente · ` : ''}${o === 1 ? '1 acepta' : o + ' aceptan'} ofertas`; },
+      frase: (F, d) => { if (d.id !== 'grupo') return ''; const x = F.filter(f => f.k === GRUPO[3] || f.k === GRUPO[4]).flatMap(f => f.xs), o = x.filter(c => c.acepta_marketing).length; return x.length ? `${x.length === 1 ? '1 cliente que ya pidió lleva' : x.length + ' clientes que ya pidieron llevan'} más de 45 días sin venir. ${o ? `A ${o} ${o === 1 ? 'le puedes' : 'les puedes'} mandar una oferta, porque la aceptan.` : 'Ninguno acepta ofertas, así que no se les puede escribir.'}` : ''; },
+      alFiltrar: () => pinta() });
+  }
+  function pinta() {
+    lista = dsg.filtra(todos); $('#cl-csv').textContent = dsg.hay() ? `Exportar estos ${lista.length}` : 'Exportar CSV';
     const k = (t, v, s) => `<div class="kpi"><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
     const conPedido = lista.filter(c => c.pedidos > 0);
-    $('#cl-kpis').innerHTML = k('Clientes', lista.length) + k('Han pedido', conPedido.length, `${lista.filter(c => c.pedidos > 1).length} repiten`) +
+    $('#cl-kpis').innerHTML = k('Clientes', lista.length, todos.length >= 500 ? 'Se cargan los 500 más recientes' : '') + k('Han pedido', conPedido.length, `${lista.filter(c => c.pedidos > 1).length} repiten`) +
       k('Gasto medio', conPedido.length ? euros(Math.round(conPedido.reduce((s, c) => s + +c.gastado, 0) / conPedido.length)) : '—') +
       k('Con cuenta', lista.filter(c => c.con_cuenta).length, `${lista.filter(c => c.acepta_marketing).length} aceptan ofertas`) + k('Con reservas', lista.filter(c => c.reservas > 0).length, `${lista.reduce((s, c) => s + +c.no_shows, 0)} no vinieron`);
     $('#cl-lista').innerHTML = `<thead><tr><th>Cliente</th><th>Teléfono</th><th class="num">Pedidos</th><th class="num">Gastado</th><th class="num">Reservas</th><th>Último</th><th>Locales</th></tr></thead><tbody>` +
