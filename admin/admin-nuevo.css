@@ -322,3 +322,20 @@ button.ph-b{cursor:pointer}
   .cv-cab{flex-wrap:wrap}.rt-ped{grid-template-columns:1fr auto;gap:6px 10px}.rt-ped-b{grid-column:1/-1;grid-row:2}.rt-dias{gap:2px}.cv-canales{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.cv-canales dd{font-size:15px}.pd-alto{max-height:60vh}}
 @media (prefers-reduced-motion:reduce){.cv-t,.ph-b i{animation:none;transition:none}}
 @media print{.lateral,.topbar,#a-barra{display:none!important}.app{display:block}}
+
+/* Panel: efectivo y tarjeta del local */
+.pn-ef{grid-column:1/-1;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:14px 16px;transition:opacity .2s}
+.pn-ef[hidden]{display:none}.ph.viaje .pn-ef{opacity:.3}
+.pn-ef>small{display:block;font-size:13px;font-weight:600;color:rgba(255,255,255,.8);margin-bottom:8px}
+.pn-ef ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px 34px}
+.pn-ef li{display:grid;grid-template-columns:auto auto;column-gap:8px;align-items:baseline;justify-content:start}
+.pn-ef li span{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:13px;color:rgba(255,255,255,.85)}
+.pn-ef li i{width:9px;height:9px;border-radius:99px;flex:none}
+.pn-ef li b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}.pn-ef li.gr b{font-size:24px}
+.pn-ef li em{font-style:normal;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.8);white-space:nowrap}
+.pn-ef-b{display:flex;gap:2px;height:8px;border-radius:99px;overflow:hidden;margin-top:12px}.pn-ef-b i{min-width:3px}
+@media (max-width:700px){.pn-ef{padding:12px 14px}.pn-ef ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}.pn-ef li.gr b{font-size:21px}}
+@media (max-width:480px){.pn-ef li{grid-template-columns:minmax(0,1fr)}.pn-ef li b{overflow-wrap:anywhere}}
+@media (max-width:350px){.pn-ef li.gr b{font-size:18px}.pn-ef li b{font-size:16px}}
+.cts{text-decoration:none}
+@media (max-width:480px){.ph .pc .cts{display:none}.ph .pcs .pc b{white-space:nowrap}}@media (max-width:350px){.ph .pcs .pc b{font-size:13.5px}}

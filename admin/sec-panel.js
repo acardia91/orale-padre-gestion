@@ -17,6 +17,13 @@
   // Nombre «limpio» para emparejar productos de Uber/Glovo con la carta: sin tildes, sin «Burro», sin lo que va tras «·» o entre paréntesis.
   const clavePr = t => String(t || '').split('·')[0].replace(/\(.*?\)/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(burro|burrito) /, '');
+  // Efectivo, tarjeta… de una venta. El pago mixto se reparte si el ticket trae sus dos partes.
+  const reparteCobro = (o, t, m) => { if (m === 'mixto' && t.cobro_efectivo != null && t.cobro_tarjeta != null) { o.efectivo = (o.efectivo || 0) + t.cobro_efectivo; o.tarjeta = (o.tarjeta || 0) + t.cobro_tarjeta; } else o[m] = (o[m] || 0) + t.total; };
+  const COBRO = { efectivo: ['Efectivo', '#F2BC4C'], tarjeta: ['Tarjeta', '#8DC3F2'], stripe: ['Online', '#5CCB95'], mixto: ['Mixto (las dos)', '#D7B9F0'], invitacion: ['Invitación', '#CDBFC2'], sin_detalle: ['Sin indicar', '#CDBFC2'] };
+  // Efectivo y tarjeta salen siempre, aunque uno sea 0; el resto, sólo si hay.
+  const filasCobro = o => Object.keys({ ...COBRO, ...o }).filter(m => m === 'efectivo' || m === 'tarjeta' || o[m]).map(m => ({ m, v: o[m] || 0, t: (COBRO[m] || [m])[0], c: (COBRO[m] || ['', '#CDBFC2'])[1] }));
+  // Importe de las tarjetas de canal: desde 10.000 €, en el móvil se esconden los céntimos (no cabían).
+  const eurC = v => Math.abs(v) >= 1000000 ? euros(v).replace(/,\d\d/, '<s class="cts">$&</s>') : euros(v);
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || DELIV_LOCALES[id] || id).replace(/^Órale Padre\s*/, '');
 
   function calcRango(r) {
@@ -117,7 +124,7 @@
         ventas += t.total; base += b; tickets++; L.ventas += t.total; L.base += b; L.tickets++;
         // Sala = ticket con cuenta del TPV; web/recogida = ticket sin cuenta (pedido de la web).
         if (t.cuenta_id) { sala += t.total; L.sala += t.total; } else { web += t.total; L.web += t.total; }
-        metodos[t.metodo] = (metodos[t.metodo] || 0) + t.total;
+        reparteCobro(metodos, t, t.metodo); reparteCobro(L.cobro = L.cobro || {}, t, t.metodo);
         const k = clave(t.fecha); suma(k, 'local', t.total);
         let costeTicket = 0, todoConCoste = true;
         (t.lineas || []).forEach(l => {
@@ -134,7 +141,7 @@
         // Last App no trae productos: su coste se estima con el % de ajustes, para que margen y ventas hablen de lo mismo.
         const bi = v.base != null ? +v.base : Math.round(v.total / 1.1), gi = Math.round(bi * PCT_SIN / 100);
         base += bi; L.base += bi; gasto += gi; L.gasto += gi; estimado += gi; sinCoste += v.total;
-        const mt = v.metodo || 'sin_detalle'; metodos[mt] = (metodos[mt] || 0) + v.total;
+        const mt = v.metodo || 'sin_detalle'; reparteCobro(metodos, v, mt); reparteCobro(L.cobro = L.cobro || {}, v, mt);
         const k = clave(v.fecha); suma(k, 'local', v.total); });
     });
     const sinNeto = new Set(delivery.filter(r => r.plataforma === 'uber' && r.neto == null).map(r => r.fecha)).size;
@@ -181,12 +188,14 @@
       k('', 'Tickets y pedidos', String(tickets + dPedidos), `${tickets} en el local · ${dPlat.uber.pedidos} Uber · ${dPlat.glovo.pedidos} Glovo`, '<div class="pn-spark" data-spark="n"></div>');
 
     // ── Por canal: local (sala + web/recogida), Uber y Glovo ──
-    const canal = (cls, t, v, n, s) => `<button type="button" class="pc ${cls}" data-pncanal="${cls.slice(3)}" aria-pressed="false" title="Ver sólo ${t}"><small><i></i>${t}</small><b>${euros(v)}</b><u class="pk-comp" data-comp="${cls.slice(3)}"></u><span>${s}</span>${total ? `<em>${Math.round(v * 100 / total)} %</em>` : ''}</button>`;
+    const canal = (cls, t, v, n, s) => `<button type="button" class="pc ${cls}" data-pncanal="${cls.slice(3)}" aria-pressed="false" title="Ver sólo ${t}"><small><i></i>${t}</small><b>${eurC(v)}</b><u class="pk-comp" data-comp="${cls.slice(3)}"></u><span>${s}</span>${total ? `<em>${Math.round(v * 100 / total)} %</em>` : ''}</button>`;
     const tm = (v, n) => n ? ` · ticket medio ${euros(Math.round(v / n))}` : '';
     $('#pn-canales').innerHTML =
       canal('pc-local', 'Local', ventas, tickets, `Sala ${euros(sala)} · Web/recogida ${euros(web)}${tm(ventas, tickets)}`) +
       canal('pc-uber', 'Uber Eats', dPlat.uber.ventas, dPlat.uber.pedidos, delivery.length ? `${dPlat.uber.pedidos} pedidos${tm(dPlat.uber.ventas, dPlat.uber.pedidos)}${dNeto ? ` · os quedan ${euros(dNeto)}${sinNeto ? ` (faltan ${sinNeto} días por cerrar)` : ''}` : ''}` : 'Aún sin datos del agente') +
-      canal('pc-glovo', 'Glovo', dPlat.glovo.ventas, dPlat.glovo.pedidos, delivery.length ? `${dPlat.glovo.pedidos} pedidos${tm(dPlat.glovo.ventas, dPlat.glovo.pedidos)}` : 'Aún sin datos del agente') ;
+      canal('pc-glovo', 'Glovo', dPlat.glovo.ventas, dPlat.glovo.pedidos, delivery.length ? `${dPlat.glovo.pedidos} pedidos${tm(dPlat.glovo.ventas, dPlat.glovo.pedidos)}` : 'Aún sin datos del agente') +
+      (ventas ? (() => { const F = filasCobro(metodos), s = F.reduce((a, f) => a + f.v, 0) || 1;
+        return `<div class="pn-ef" id="pn-ef"><small>Cobrado en el local</small><ul>${F.map(f => `<li class="${f.m === 'efectivo' || f.m === 'tarjeta' ? 'gr' : ''}"><span><i style="background:${f.c}"></i>${esc(f.t)}</span><b>${euros(f.v)}</b><em>${Math.round(f.v * 100 / s)} %</em></li>`).join('')}</ul><div class="pn-ef-b" aria-hidden="true">${F.filter(f => f.v > 0).map(f => `<i style="flex:${f.v};background:${f.c}"></i>`).join('')}</div></div>`; })() : '');
 
     // ── Gráfico ──
     const serie = unDia ? porHora : porDia;
@@ -221,7 +230,7 @@
           <span><i class="c-uber"></i>Uber <b>${euros(L.uber)}</b><small>${L.uberPed} pedidos</small></span>
           <span><i class="c-glovo"></i>Glovo <b>${euros(L.glovo)}</b><small>${L.glovoPed} pedidos</small></span></div>
         <div class="pl-datos">
-        <span>Gasto producto <b class="${nv}">${L.base ? String(f).replace('.', ',') + ' %' : '—'}</b></span><span>Tickets <b>${L.tickets}</b></span></div>
+        <span>Gasto producto <b class="${nv}">${L.base ? String(f).replace('.', ',') + ' %' : '—'}</b></span><span>Tickets <b>${L.tickets}</b></span>${L.ventas ? filasCobro(L.cobro || {}).map(f => `<span>${esc(f.t)} <b>${euros(f.v)}</b></span>`).join('') : ''}</div>
         ${L.imp ? '<small class="nota">Incluye ventas importadas de Last App (sin detalle de productos).</small>' : ''}</div>`; }).join('')
       || '<p class="nota">Sin ventas en este periodo.</p>';
 
@@ -276,6 +285,7 @@
       return `<${P.unDia ? 'div' : `button type="button" data-pndia="${c}"`} class="ph-b${c === mejor ? ' top' : ''}"${P.unDia ? '' : ` aria-label="${esc(tt)}. Ver este día"`}><span>${n ? `<s style="bottom:${n * 100 / max}%"></s>` : ''}${['glovo', 'uber', 'local'].filter(x => cs.includes(x)).map(x => `<i class="${x}" style="height:${val(c, x) * 100 / max}%"></i>`).join('')}</span><small>${i % paso ? '' : P.unDia ? +c : +c.slice(8)}</small></${P.unDia ? 'div' : 'button'}>`; }).join('') : '<p class="ph-vacio">Sin ventas en este periodo todavía.</p>';
     $('#pn-h-pie').textContent = [P.unDia && P.normal && P.normal.h ? `La raya marca lo normal un ${P.normal.dia}` : P.unDia ? '' : 'Pulsa un día para abrirlo', P.unDia && P.delSinHora > 100 && solo !== 'local' ? `${euros(P.delSinHora)} de delivery sin hora no salen en el gráfico` : ''].filter(Boolean).join(' · ');
     document.querySelectorAll('[data-pncanal]').forEach(b => { const on = b.dataset.pncanal === solo; b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); b.classList.toggle('off', !!solo && !on); });
+    if ($('#pn-ef')) $('#pn-ef').hidden = !!solo && solo !== 'local';   // el cobro es sólo del local
     anilloPortada(); chipPortada(); preparaViaje();
   }
   // Anillo: un día, frente a lo normal ese día de la semana; un periodo, frente al anterior.
@@ -305,7 +315,7 @@
   const luz = i => $('#pn-portada').style.setProperty('--px', ((i + .5) * 100 / PORT.claves.length).toFixed(1) + '%');
   function viaja(i) { const P = PORT, n = P.claves.length, r = $('#pn-viaje'); if (i != null && i >= n - 1) i = null; if (i === hasta) return; hasta = i; const cab = $('#pn-portada'), c = P.claves[i]; cab.classList.toggle('viaje', i != null); r.value = i == null ? n - 1 : i;
     const B = document.querySelectorAll('#pn-graf .ph-b'); B.forEach((b, j) => { b.classList.toggle('fut', i != null && j > i); b.classList.toggle('aqui', j === i); });
-    document.querySelectorAll('[data-pncanal]').forEach(b => { const x = b.querySelector('b'); if (!x.dataset.v) x.dataset.v = x.textContent; x.textContent = i == null ? x.dataset.v : euros(acum(i, [b.dataset.pncanal])); });
+    document.querySelectorAll('[data-pncanal]').forEach(b => { const x = b.querySelector('b'); if (!x.dataset.v) x.dataset.v = x.innerHTML; x.innerHTML = i == null ? x.dataset.v : eurC(acum(i, [b.dataset.pncanal])); });
     if (i == null) { luz(n - 1); r.setAttribute('aria-valuetext', 'Todo el periodo'); $('#pn-h-tit').textContent = solo ? 'Ventas en ' + NC[solo] : 'Ventas totales'; rueda($('#pn-h-num'), euros(P.cifra)); $('#pn-h-sub').textContent = P.sub; anilloPortada(); return; }
     const v = acum(i, canalesV()), et = P.unDia ? `las ${(+c + 1) % 24} h` : new Date(c + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), tr = canalesV().reduce((s, x) => s + valC(c, x), 0);
     luz(i); $('#pn-h-tit').textContent = `${solo ? NC[solo] + ', hasta' : 'Hasta'} ${P.unDia ? '' : 'el '}${et}`; rueda($('#pn-h-num'), euros(v)); r.setAttribute('aria-valuetext', `Hasta ${et}: ${euros(v)}`);

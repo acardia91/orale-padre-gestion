@@ -12,6 +12,8 @@
   const PAGO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', stripe: 'Online', invitacion: 'Invitación', mixto: 'Mixto' };
   const nombreLocal = id => ((LOCALES.find(l => l.id === id) || {}).nombre || id).replace(/^Órale Padre\s*/, '');
   const propio = t => t.origen !== 'lastapp';
+  // Lo cobrado de una forma: el pago mixto se reparte si el ticket trae sus dos partes.
+  const cobrado = (t, m) => t.metodo === m ? t.total : t.metodo === 'mixto' && t.cobro_efectivo != null ? (m === 'efectivo' ? t.cobro_efectivo : m === 'tarjeta' ? t.cobro_tarjeta || 0 : 0) : 0;
 
   function calcRango(r) {
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
@@ -51,6 +53,8 @@
   function pintaKpis() {
     const suma = f => tickets.filter(f).reduce((s, t) => s + t.total, 0);
     const total = suma(() => true); const n = tickets.length;
+    const ef = tickets.reduce((s, t) => s + cobrado(t, 'efectivo'), 0), ta = tickets.reduce((s, t) => s + cobrado(t, 'tarjeta'), 0), mix = suma(t => t.metodo === 'mixto' && t.cobro_efectivo == null), onl = suma(t => t.metodo === 'stripe'), sinM = suma(t => t.metodo === 'sin_detalle');
+    const deT = v => total ? Math.round(v * 100 / total) + ' % de las ventas' : '';
     const iva = {}; tickets.forEach(t => t.desglose_iva.forEach(d => { iva[d.tipo] = iva[d.tipo] || { base: 0, cuota: 0 }; iva[d.tipo].base += d.base; iva[d.tipo].cuota += d.cuota; }));
     const base = Object.values(iva).reduce((s, x) => s + x.base, 0), cuota = Object.values(iva).reduce((s, x) => s + x.cuota, 0);
     const hayImp = tickets.some(t => !propio(t));
@@ -67,8 +71,11 @@
       })() +
       k('Base imponible', euros(base), (hayImp ? 'Last App: IVA estimado al 10% · ' : '') + Object.keys(iva).map(t => `${t}%: ${euros(iva[t].base)}`).join(' · ')) +
       k('IVA', euros(cuota), Object.keys(iva).map(t => `${t}%: ${euros(iva[t].cuota)}`).join(' · ')) +
-      k('Efectivo', euros(suma(t => t.metodo === 'efectivo'))) +
-      k('Tarjeta', euros(suma(t => t.metodo === 'tarjeta' || t.metodo === 'stripe')), suma(t => t.metodo === 'mixto') ? `Pagos mixtos: ${euros(suma(t => t.metodo === 'mixto'))}` : '') +
+      k('Efectivo', euros(ef), deT(ef)) +
+      k('Tarjeta', euros(ta), deT(ta)) +
+      (onl ? k('Online (web)', euros(onl), deT(onl)) : '') +
+      (mix ? k('Pagos mixtos', euros(mix), 'Parte en efectivo y parte con tarjeta, sin desglosar') : '') +
+      (sinM ? k('Sin indicar', euros(sinM), 'Last App no dice cómo se pagó') : '') +
       k('Descuentos', euros(tickets.reduce((s, t) => s + (t.descuento || 0), 0)), `${tickets.filter(t => t.descuento).length} con promo · ${tickets.filter(t => t.metodo === 'invitacion').length} invitaciones`) +
       k('TPV propio', euros(suma(t => propio(t))), `Sala ${euros(suma(t => propio(t) && t.cuenta_id))} · Web ${euros(suma(t => t.pedido_id))}`) +
       (hayImp ? k('Last App (importado)', euros(suma(t => !propio(t))), `${tickets.filter(t => !propio(t)).length} cuentas`) : '');
@@ -79,11 +86,11 @@
     if (LOCAL !== '*') return;
     const filas = LOCALES.map(l => {
       const ts = tickets.filter(t => t.local === l.id); const tot = ts.reduce((s, t) => s + t.total, 0);
-      return { l, n: ts.length, tot, imp: ts.filter(t => !propio(t)).reduce((s, t) => s + t.total, 0) };
+      return { l, n: ts.length, tot, imp: ts.filter(t => !propio(t)).reduce((s, t) => s + t.total, 0), ef: ts.reduce((s, t) => s + cobrado(t, 'efectivo'), 0), ta: ts.reduce((s, t) => s + cobrado(t, 'tarjeta'), 0) };
     }).sort((a, b) => b.tot - a.tot);
     const max = Math.max(1, ...filas.map(f => f.tot));
-    $('#r-locales').innerHTML = `<thead><tr><th>Local</th><th class="num">Cuentas</th><th class="num">Ventas</th><th class="num">Ticket medio</th><th>Origen</th><th style="width:30%"></th></tr></thead><tbody>` +
-      filas.map(f => `<tr><td><b>${esc(nombreLocal(f.l.id))}</b></td><td class="num">${f.n}</td><td class="num"><b>${euros(f.tot)}</b></td>
+    $('#r-locales').innerHTML = `<thead><tr><th>Local</th><th class="num">Cuentas</th><th class="num">Ventas</th><th class="num">Efectivo</th><th class="num">Tarjeta</th><th class="num">Ticket medio</th><th>Origen</th><th style="width:20%"></th></tr></thead><tbody>` +
+      filas.map(f => `<tr><td><b>${esc(nombreLocal(f.l.id))}</b></td><td class="num">${f.n}</td><td class="num"><b>${euros(f.tot)}</b></td><td class="num">${euros(f.ef)}</td><td class="num">${euros(f.ta)}</td>
         <td class="num">${f.n ? euros(Math.round(f.tot / f.n)) : '—'}</td>
         <td>${f.imp ? `<span class="tag">Last App ${euros(f.imp)}</span>` : ''}${f.tot - f.imp ? `<span class="tag verde">TPV ${euros(f.tot - f.imp)}</span>` : ''}${!f.tot ? '—' : ''}</td>
         <td><div class="barra-h"><span style="width:${f.tot / max * 100}%"></span></div></td></tr>`).join('') + '</tbody>';
